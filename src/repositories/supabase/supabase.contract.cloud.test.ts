@@ -182,6 +182,15 @@ describe.skipIf(!cloudEnabled)("Supabase repository contract (live local stack)"
             expect(tx.isvoid).toBe(false);
         });
 
+        it("Transaction partial updateMultiple does not require insert-only fields", async () => {
+            const txRepo = new TransactionSupaRepository();
+            await txRepo.updateMultiple!([{ id: "tx-1", isvoid: true }], TENANT_A);
+            expect((await txRepo.findById("tx-1", TENANT_A))?.isvoid).toBe(true);
+
+            await txRepo.updateMultiple!([{ id: "tx-1", isvoid: false }], TENANT_A);
+            expect((await txRepo.findById("tx-1", TENANT_A))?.isvoid).toBe(false);
+        });
+
         it("all FK-bearing repositories complete update / soft-delete / restore round-trips", async () => {
             const accountRepo = new AccountSupaRepository();
             const groupRepo = new TransactionGroupSupaRepository();

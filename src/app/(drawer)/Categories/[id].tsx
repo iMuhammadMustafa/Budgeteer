@@ -144,6 +144,18 @@ export default function TransactionCategoryDetail() {
         ) : null}
       </View>
 
+      <Button
+        label="Add Transaction"
+        leadingIcon="Plus"
+        onPress={() =>
+          router.push({
+            pathname: "/AddTransaction",
+            params: { categoryid: category.id, type: category.type },
+          })
+        }
+        testID="category-add-transaction"
+      />
+
       <View className="mt-2 flex-row items-center justify-between">
         <Text variant="h3">Recent activity</Text>
       </View>

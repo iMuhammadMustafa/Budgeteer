@@ -8,7 +8,7 @@ import {
 } from "@/src/components/ui";
 import { TransactionFilters } from "@/src/types/apis/TransactionFilters";
 import { TransactionSearchFormProps } from "@/src/types/components/Transactions.types";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Platform, ScrollView, View } from "react-native";
 
 export default function TransactionSearchForm({
@@ -21,6 +21,10 @@ export default function TransactionSearchForm({
   setIsOpen,
 }: TransactionSearchFormProps) {
   const [searchParams, setSearchParams] = useState<TransactionFilters | null>(filters ?? null);
+
+  useEffect(() => {
+    if (isOpen) setSearchParams(filters ?? null);
+  }, [isOpen, filters]);
 
   const handleTextChange = (name: keyof TransactionFilters, text: string) => {
     setSearchParams(prevFormData => ({ ...prevFormData, [name]: text }));

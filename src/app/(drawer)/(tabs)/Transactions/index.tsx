@@ -38,7 +38,6 @@ export default function Transactions() {
     filters,
     accounts,
     categories,
-    params,
     loadMore,
     handleSearchSubmit,
     handleSearchReset,
@@ -99,7 +98,7 @@ export default function Transactions() {
       <TransactionSearchForm
         isOpen={showFilters}
         setIsOpen={setShowFilters}
-        filters={params || filters}
+        filters={filters}
         accounts={accounts ?? []}
         categories={categories ?? []}
         onSubmit={handleSearchSubmit}
@@ -107,7 +106,7 @@ export default function Transactions() {
       />
 
       <ActiveFilters
-        filters={params || filters}
+        filters={filters}
         accounts={accounts ?? []}
         categories={categories ?? []}
         onRemoveFilter={handleRemoveFilter}

@@ -8,6 +8,17 @@ const DATABASE_NAME = "budgeteer.db";
 const MAX_OPEN_RETRIES = 3;
 const RETRY_DELAY_MS = 1000;
 
+export class SqliteStorageUnavailableError extends Error {
+    constructor(cause?: unknown) {
+        super(
+            "Browser storage is unavailable. Open Budgeteer in a normal (non-private) window, " +
+            "allow site storage, and reload the page.",
+            { cause },
+        );
+        this.name = "SqliteStorageUnavailableError";
+    }
+}
+
 let database: SQLite.SQLiteDatabase | null = null;
 let isInitialized = false;
 let initPromise: Promise<SQLite.SQLiteDatabase> | null = null;
@@ -31,13 +42,19 @@ export const initializeSqliteDBAsync = async (): Promise<SQLite.SQLiteDatabase> 
     });
     return initPromise;
 };
-
 const _initializeImpl = async (): Promise<SQLite.SQLiteDatabase> => {
     if (isInitialized && database) {
         return database;
     }
 
     console.log("Initializing SQLite database...");
+
+    // expo-sqlite's web VFS is backed by the Origin Private File System (OPFS).
+    // Firefox rejects OPFS in Private Browsing and in some restricted storage
+    // contexts. Check before starting Expo's worker: once VFS setup rejects, that
+    // worker is left half-initialized and every retry only reports "Invalid VFS
+    // state", hiding the actionable SecurityError.
+    await ensureWebPersistentStorageAvailable();
 
     // Open database asynchronously — on web the OPFS file-handle pool
     // can be temporarily exhausted, yielding "cannot create file" /
@@ -237,6 +254,32 @@ const clearOpfsFiles = async (): Promise<void> => {
     }
 };
 
+const ensureWebPersistentStorageAvailable = async (): Promise<void> => {
+    if (Platform.OS !== "web") {
+        return;
+    }
+
+    try {
+        if (typeof navigator === "undefined" || !navigator.storage?.getDirectory) {
+            throw new Error("Origin Private File System is not supported");
+        }
+        await navigator.storage.getDirectory();
+    } catch (error) {
+        throw new SqliteStorageUnavailableError(error);
+    }
+};
+
+const isRetryableWebOpenError = (error: unknown): boolean => {
+    const message = error instanceof Error ? error.message : String(error);
+    const normalized = message.toLowerCase();
+    return (
+        normalized.includes("cannot create file") ||
+        normalized.includes("sqlite_cantopen") ||
+        normalized.includes("error code 14") ||
+        normalized.includes("error-code-14")
+    );
+};
+
 /**
  * Open the database with retry logic for the web platform.
  * On web, expo-sqlite uses wa-sqlite with OPFS which has a limited
@@ -255,8 +298,9 @@ const openWithRetry = async (
         } catch (error) {
             const isWeb = Platform.OS === "web";
             const isLastAttempt = attempt === retries;
+            const isRetryable = isRetryableWebOpenError(error);
 
-            if (!isWeb || isLastAttempt) {
+            if (!isWeb || !isRetryable || isLastAttempt) {
                 throw error;
             }
 

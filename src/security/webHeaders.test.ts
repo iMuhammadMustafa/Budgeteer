@@ -25,6 +25,8 @@ describe("vercel.json security headers", () => {
         ["X-Content-Type-Options", "nosniff"],
         ["X-Frame-Options", "DENY"],
         ["Referrer-Policy", "strict-origin-when-cross-origin"],
+        ["Cross-Origin-Embedder-Policy", "credentialless"],
+        ["Cross-Origin-Opener-Policy", "same-origin"],
     ])("sets %s", (key, value) => {
         expect(byKey[key]).toBe(value);
     });

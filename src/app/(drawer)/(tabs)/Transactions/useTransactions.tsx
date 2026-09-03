@@ -38,11 +38,16 @@ export default function useTransactions() {
   const params = useLocalSearchParams() as TransactionFilters & { page?: string };
   // `page` is a scroll-depth bookmark for the URL only — it must never reach the query,
   // or every `loadMore` write to the URL would change the query key and restart the list.
-  const { page: _pageParam, ...queryFilters } = params;
+  const { page: _pageParam, ...routeFilters } = params;
+
+  // Keep one canonical filter object for the UI and query. Previously the
+  // badges/modal used local state while the data query used router params; when
+  // Expo Router retained this screen across tab changes those two could diverge.
+  const [filters, setFilters] = useState<TransactionFilters>(routeFilters);
 
   const transactionService = useTransactionService();
   const { data, fetchNextPage, hasNextPage, isFetchingNextPage, status, error, isLoading } =
-    transactionService.useFindAllInfinite(queryFilters);
+    transactionService.useFindAllInfinite(filters);
   const transactions = useMemo(() => data?.pages.flatMap(page => page), [data]);
 
   // Restore roughly how far the user had scrolled: the URL's `page` param tracks how many
@@ -93,7 +98,6 @@ export default function useTransactions() {
   const [showFilters, setShowFilters] = useState(false);
   const [showCalendar, setShowCalendar] = useState(false);
 
-  const [filters, setFilters] = useState<TransactionFilters>(params);
   const [searchText, setSearchText] = useState(params.name ?? "");
   const activeFilterCount = countActiveFilters(filters);
   const [isActionLoading, setIsActionLoading] = useState(false);
@@ -104,6 +108,19 @@ export default function useTransactions() {
   const [updateSummary, setUpdateSummary] = useState("");
 
   const updateMultipleMutation = transactionService.useUpdateMultipleTransactions();
+
+  // Back/forward navigation can replace the URL while this tab remains mounted.
+  // Rehydrate the canonical state whenever the route's user-facing filters
+  // change so retained badges always match retained results.
+  const routeFilterKey = JSON.stringify(routeFilters);
+  useEffect(() => {
+    setFilters(routeFilters);
+    setSearchText(routeFilters.name ?? "");
+    targetPageRef.current = params.page ? Math.max(1, parseInt(params.page, 10) || 1) : 1;
+    // routeFilterKey is the stable structural dependency; routeFilters itself is
+    // recreated by useLocalSearchParams on some platforms.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [routeFilterKey, params.page]);
 
   const openConfirmModal = (actionType: BatchActionType) => setConfirmAction(actionType);
   const closeConfirmModal = () => setConfirmAction(null);
@@ -299,14 +316,10 @@ export default function useTransactions() {
     setShowFilters(false);
 
     if (formValues) {
-      // Apply filters
-      setFilters(formValues);
-
-      // Update URL params
-      router.setParams(formValues);
-
-      // Refresh transactions list with new filters
-      refreshTransactions();
+      const { page: _page, offset: _offset, limit: _limit, ...nextFilters } = formValues;
+      targetPageRef.current = 1;
+      setFilters(nextFilters);
+      router.replace({ pathname: "/Transactions", params: nextFilters as any });
     } else {
       // If no values, just close the modal
       router.replace({ pathname: "/Transactions" });
@@ -318,6 +331,7 @@ export default function useTransactions() {
     // Clear filters
     setFilters({});
     setSearchText("");
+    targetPageRef.current = 1;
 
     // Reset URL params
     router.replace({ pathname: "/Transactions" });
@@ -325,8 +339,6 @@ export default function useTransactions() {
     // Close filter panel
     setShowFilters(false);
 
-    // Refresh the list with cleared filters
-    refreshTransactions();
   };
 
   // Handle removing a single filter
@@ -335,6 +347,7 @@ export default function useTransactions() {
     delete updatedFilters[key];
     setFilters(updatedFilters);
     if (key === "name") setSearchText("");
+    targetPageRef.current = 1;
 
     // Always use replace so the removed key is actually dropped from the URL
     // (router.setParams only merges — it never deletes keys)
@@ -349,8 +362,6 @@ export default function useTransactions() {
     } else {
       router.replace({ pathname: "/Transactions", params: updatedFilters as any });
     }
-
-    refreshTransactions();
   };
 
   // Inline header search: reflects into `filters`/URL after a short debounce so
@@ -363,12 +374,12 @@ export default function useTransactions() {
       if (text.trim()) {
         const updatedFilters = { ...filters, name: text.trim() };
         setFilters(updatedFilters);
+        targetPageRef.current = 1;
         router.replace({ pathname: "/Transactions", params: updatedFilters as any });
       } else {
         handleRemoveFilter("name");
         return;
       }
-      refreshTransactions();
     }, 400);
   };
   useEffect(() => {

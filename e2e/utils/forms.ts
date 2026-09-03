@@ -284,10 +284,10 @@ export async function fillTransactionForm(
 
   await page.getByTestId("field-amount-input").fill(amount);
 
-  // Name — a free-text SearchableSelect (default testID). Open, type, commit.
-  await page.getByTestId("searchable-select").click();
-  await page.getByTestId("searchable-select-search").fill(name);
-  await page.getByTestId("searchable-select-commit-text").click();
+  // Name — a free-text SearchableSelect. Open, type, commit.
+  await page.getByTestId("field-name").click();
+  await page.getByTestId("field-name-search").fill(name);
+  await page.getByTestId("field-name-commit-text").click();
 
   if (categoryName) {
     await page.getByTestId("field-categoryid").click();

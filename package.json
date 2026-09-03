@@ -26,7 +26,7 @@
     "test:e2e:headed": "playwright test --headed",
     "test:e2e:report": "playwright show-report",
     "deploy:android": "eas build --profile preview --platform android",
-    "deploy:vercel": "vercel"
+    "deploy:web": "vercel --prod"
   },
   "dependencies": {
     "@expo-google-fonts/hanken-grotesk": "^0.4.3",

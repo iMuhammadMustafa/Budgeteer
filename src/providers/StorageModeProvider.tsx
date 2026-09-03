@@ -1,13 +1,20 @@
-import { createRepositoryFactory, IRepositoryFactory } from "@/src/repositories/RepositoryFactory";
-import { clearSqliteDataByTenant, initializeSqliteDBAsync } from "@/src/types/database/sqlite";
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import AsyncStorage from "@react-native-async-storage/async-storage";
+
+import {
+  clearSqliteDataByTenant,
+  initializeSqliteDBAsync,
+  SqliteStorageUnavailableError,
+} from "@/src/types/database/sqlite";
 import { SQLITE_DEMO_TENANT_ID } from "@/src/types/database/sqlite/constants";
 import { seedSqliteDB } from "@/src/types/database/sqlite/seed";
 import { seedSqliteDemoDB, setDemoSeededFlag } from "@/src/types/database/sqlite/seedDemo";
 import { StorageMode } from "@/src/types/StorageMode";
 import { buildLocalSession } from "@/src/utils/localSession";
 import { storage } from "@/src/utils/storageUtils";
-import AsyncStorage from "@react-native-async-storage/async-storage";
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { useNotify } from "@/src/components/ui/notifications/context";
+import { createRepositoryFactory, IRepositoryFactory } from "@/src/repositories/RepositoryFactory";
+
 import { PERSIST_CACHE_KEY, queryClient } from "./QueryProvider";
 
 type StorageModeContextType = {
@@ -52,45 +59,54 @@ const storageModeContext = createContext<StorageModeContextType | undefined>({
 });
 
 export default function StorageModeProvider({ children }: { children: React.ReactNode }) {
+  const { notify } = useNotify();
   const [isLoading, setIsLoading] = useState(true);
   const [storageMode, setStorageMode] = useState<StorageMode | null>(null);
   const dbContext = useMemo(() => createRepositoryFactory(storageMode), [storageMode]);
 
   useEffect(() => {
     const fetchStorageMode = async () => {
-      const stored = await storage.getItem(STORAGE_KEYS.STORAGE_MODE);
-      // Only fall back to URL injection when nothing has been selected yet.
-      const injected = !stored ? resolveInjectedStorageMode() : null;
-      const mode = (stored ?? injected) as StorageMode | null;
+      try {
+        const stored = await storage.getItem(STORAGE_KEYS.STORAGE_MODE);
+        // Only fall back to URL injection when nothing has been selected yet.
+        const injected = !stored ? resolveInjectedStorageMode() : null;
+        const mode = (stored ?? injected) as StorageMode | null;
 
-      // Re-run demo seed on every startup so version-bumped seed additions are applied
-      // to users who were already in Demo mode before new seed data was added.
-      // All INSERTs use OR IGNORE so existing data is never duplicated.
-      if (mode === StorageMode.Demo) {
-        await initializeSqliteDBAsync();
-        await seedSqliteDemoDB();
-      }
-
-      // An injected mode was never set up via the landing page, so persist it,
-      // initialize/seed its backend, and (for Local/Demo) seed the synthetic
-      // session that AuthProvider restores — landing the caller straight in the
-      // app with no click. Test-only path; all steps idempotent.
-      if (injected) {
-        await AsyncStorage.setItem(STORAGE_KEYS.STORAGE_MODE, injected);
-        if (injected === StorageMode.Local) {
+        // Re-run demo seed on every startup so version-bumped seed additions are applied
+        // to users who were already in Demo mode before new seed data was added.
+        // All INSERTs use OR IGNORE so existing data is never duplicated.
+        if (mode === StorageMode.Demo) {
           await initializeSqliteDBAsync();
-          await seedSqliteDB();
+          await seedSqliteDemoDB();
         }
-        if (injected === StorageMode.Local || injected === StorageMode.Demo) {
-          await storage.setItem(STORAGE_KEYS.LOCAL_SESSION, JSON.stringify(buildLocalSession(injected)));
-        }
-      }
 
-      setStorageMode(mode as StorageMode);
-      setIsLoading(false);
+        // An injected mode was never set up via the landing page, so persist it,
+        // initialize/seed its backend, and (for Local/Demo) seed the synthetic
+        // session that AuthProvider restores — landing the caller straight in the
+        // app with no click. Test-only path; all steps idempotent.
+        if (injected) {
+          await AsyncStorage.setItem(STORAGE_KEYS.STORAGE_MODE, injected);
+          if (injected === StorageMode.Local) {
+            await initializeSqliteDBAsync();
+            await seedSqliteDB();
+          }
+          if (injected === StorageMode.Local || injected === StorageMode.Demo) {
+            await storage.setItem(STORAGE_KEYS.LOCAL_SESSION, JSON.stringify(buildLocalSession(injected)));
+          }
+        }
+
+        setStorageMode(mode as StorageMode);
+      } catch (error) {
+        console.error("Failed to restore storage mode:", error);
+        await AsyncStorage.removeItem(STORAGE_KEYS.STORAGE_MODE);
+        setStorageMode(null);
+        notifyStorageError(error, notify);
+      } finally {
+        setIsLoading(false);
+      }
     };
     fetchStorageMode();
-  }, []);
+  }, [notify]);
 
   const handleSetStorageMode = useCallback(
     async (mode: StorageMode | null): Promise<boolean> => {
@@ -125,6 +141,7 @@ export default function StorageModeProvider({ children }: { children: React.Reac
         }
       } catch (error) {
         console.error(`Failed to initialize ${mode} storage:`, error);
+        notifyStorageError(error, notify);
         // Roll back so the user lands back on the mode-selection screen
         await AsyncStorage.removeItem(STORAGE_KEYS.STORAGE_MODE);
         setStorageMode(null);
@@ -143,7 +160,7 @@ export default function StorageModeProvider({ children }: { children: React.Reac
       setIsLoading(false);
       return true;
     },
-    [storageMode],
+    [storageMode, notify],
   );
 
   const value = useMemo(
@@ -153,6 +170,19 @@ export default function StorageModeProvider({ children }: { children: React.Reac
 
   return <storageModeContext.Provider value={value}>{children}</storageModeContext.Provider>;
 }
+
+const notifyStorageError = (error: unknown, notify: ReturnType<typeof useNotify>["notify"]): void => {
+  const message =
+    error instanceof SqliteStorageUnavailableError
+      ? error.message
+      : "Local storage could not be initialized. Reload the page and try again.";
+  notify({
+    type: "error",
+    title: "Local storage unavailable",
+    message,
+    duration: null,
+  });
+};
 export const useStorageMode = () => {
   const context = useContext(storageModeContext);
   if (!context) {

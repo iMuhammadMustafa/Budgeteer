@@ -4,14 +4,13 @@ import { router, useLocalSearchParams } from "expo-router";
 import { useQueryClient } from "@tanstack/react-query";
 import dayjs from "dayjs";
 
+import AccountTransferModal from "@/src/components/Accounts/AccountTransferModal";
 import { useTheme } from "@/src/providers/ThemeProvider";
 import { queryKeys } from "@/src/services/queryKeys";
 import type { Account } from "@/src/types/database/Tables.Types";
 import { getCurrencySymbol } from "@/src/utils/currency";
 import {
-  AccountSelecterDropdown,
   Button,
-  GroupedInput,
   IconButton,
   ResponsiveModal,
   Switch,
@@ -233,6 +232,13 @@ export default function AccountDetail() {
       <View className="flex-row gap-3">
         <Button
           className="flex-1"
+          label="Add Transaction"
+          leadingIcon="Plus"
+          onPress={() => router.push({ pathname: "/AddTransaction", params: { accountid: account.id } })}
+          testID="account-add-transaction"
+        />
+        <Button
+          className="flex-1"
           label="Transfer"
           variant="secondary"
           leadingIcon="ArrowLeftRight"
@@ -300,39 +306,18 @@ export default function AccountDetail() {
         <AccountForm account={account as any} onSuccess={() => setEditing(false)} />
       </ResponsiveModal>
 
-      {/* Transfer modal */}
-      <ResponsiveModal
+      <AccountTransferModal
         visible={transferOpen}
+        destinationAccount={account as Account}
+        accounts={allAccounts}
+        amount={transferAmount}
+        onAmountChange={setTransferAmount}
+        sourceAccountId={sourceAccountId}
+        onSourceAccountChange={setSourceAccountId}
+        onSubmit={handleTransfer}
+        isSubmitting={isTransferring}
         onClose={() => setTransferOpen(false)}
-        title={`Transfer to ${account.name}`}
-        size="lg"
-        scrollable={false}
-      >
-        <View className="gap-3 p-2">
-          <GroupedInput
-            inputTestID="transfer-amount-input"
-            placeholder="Amount"
-            amount={transferAmount}
-            mode="plus"
-            allowNegativeFlip={false}
-            onChange={setTransferAmount}
-          />
-          <AccountSelecterDropdown
-            label="From"
-            selectedValue={sourceAccountId}
-            onSelect={(item: any) => setSourceAccountId(item?.id ?? null)}
-            accounts={allAccounts?.filter(a => a.id !== account.id)}
-            isModal
-            groupBy="group"
-          />
-          <Button
-            label={isTransferring ? "Transferring…" : "Submit Transfer"}
-            onPress={handleTransfer}
-            disabled={!sourceAccountId || !transferAmount || isTransferring}
-            testID="transfer-submit-btn"
-          />
-        </View>
-      </ResponsiveModal>
+      />
 
       {/* Adjust balance modal (focused — not the full edit form) */}
       <ResponsiveModal

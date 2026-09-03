@@ -1,8 +1,9 @@
 import { useState } from "react";
 import { ActivityIndicator, Text, View } from "react-native";
 
+import AccountTransferModal from "@/src/components/Accounts/AccountTransferModal";
 import { TableNames } from "@/src/types/database/TableNames";
-import { AccountSelecterDropdown, Button, GroupedInput, IconButton, MyTab, ResponsiveModal } from "@/src/components/ui";
+import { IconButton, MyTab, ResponsiveModal } from "@/src/components/ui";
 import AccountForm, { initialState } from "@/src/components/forms/AccountForm";
 import SavingsBucketsList from "@/src/components/SavingsBucketsList";
 import { useAccountService } from "@/src/services/Accounts.Service";
@@ -95,15 +96,16 @@ export default function AccountsIndex() {
       />
       {modalState.open && (
         <AccountTransferModal
-          modalState={modalState}
-          setModalState={setModalState}
+          visible={modalState.open}
+          destinationAccount={modalState.account}
           amount={amount}
-          setAmount={setAmount}
+          onAmountChange={setAmount}
           sourceAccountId={sourceAccountId}
-          setSourceAccountId={setSourceAccountId}
+          onSourceAccountChange={setSourceAccountId}
           accounts={accounts}
-          handleTransfer={handleTransfer}
-          isCreating={isCreating}
+          onSubmit={handleTransfer}
+          isSubmitting={isCreating}
+          onClose={() => setModalState({ open: false, account: null })}
         />
       )}
       <ResponsiveModal
@@ -146,76 +148,6 @@ const FooterContent = ({
     );
   }
   return null;
-};
-
-const AccountTransferModal = ({
-  modalState,
-  setModalState,
-  amount,
-  setAmount,
-  sourceAccountId,
-  setSourceAccountId,
-  accounts,
-  handleTransfer,
-  isCreating,
-}: {
-  modalState: { open: boolean; account: any | null };
-  setModalState: (state: { open: boolean; account: any | null }) => void;
-  amount: number;
-  setAmount: (amount: number) => void;
-  sourceAccountId: string | null;
-  setSourceAccountId: (id: string | null) => void;
-  accounts: any[] | undefined;
-  handleTransfer: () => void;
-  isCreating: boolean;
-}) => {
-  const handleClose = () => setModalState({ open: false, account: null });
-
-  const content = (
-    <View className="p-4">
-      <View className="flex-row gap-2 my-2">
-        <GroupedInput
-          inputTestID="transfer-amount-input"
-          placeholder="Amount"
-          amount={amount}
-          mode="plus"
-          allowNegativeFlip={false}
-          onChange={setAmount}
-          className="flex-1"
-        />
-        <AccountSelecterDropdown
-          label="Source"
-          selectedValue={sourceAccountId}
-          onSelect={item => setSourceAccountId(item?.id ?? null)}
-          accounts={accounts?.filter(acc => acc.id !== modalState.account?.id)}
-          isModal={true}
-          groupBy="group"
-        />
-      </View>
-
-      <View className="flex-row gap-4">
-        <Button
-          testID="transfer-submit-btn"
-          label={isCreating ? "Transferring..." : "Submit Transfer"}
-          onPress={handleTransfer}
-          disabled={!(!!sourceAccountId && !!amount && !isNaN(Number(amount)))}
-          className="flex-1"
-        />
-      </View>
-    </View>
-  );
-
-  return (
-    <ResponsiveModal
-      visible={modalState.open}
-      onClose={handleClose}
-      title={`Transfer to ${modalState.account?.name ?? ""}`}
-      size="lg"
-      scrollable={false}
-    >
-      {content}
-    </ResponsiveModal>
-  );
 };
 
 const useAccountsViewModel = () => {

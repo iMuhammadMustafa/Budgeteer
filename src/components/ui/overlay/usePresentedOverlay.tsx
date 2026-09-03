@@ -60,6 +60,13 @@ export function usePresentedOverlay({
       then?.();
     });
   const openOverlay = () => {
+    // The trigger is also the close affordance. Without this guard, clicking an
+    // open popover's trigger first dismisses it as an outside press and then the
+    // trigger handler immediately opens it again.
+    if (open) {
+      close();
+      return;
+    }
     if (resolved === "popover") measure(() => setOpen(true));
     else setOpen(true);
   };

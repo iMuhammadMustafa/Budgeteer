@@ -194,8 +194,8 @@ export class TransactionSupaRepository
     if (searchFilters.accountid) {
       query = query.eq("accountid", searchFilters.accountid);
     }
-    if (searchFilters.isVoid) {
-      query = query.eq("isVoid", searchFilters.isVoid);
+    if (searchFilters.isVoid !== undefined) {
+      query = query.eq("isvoid", searchFilters.isVoid === "true");
     }
     if (searchFilters.type) {
       query = query.eq("type", searchFilters.type);

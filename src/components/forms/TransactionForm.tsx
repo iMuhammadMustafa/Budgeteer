@@ -31,6 +31,7 @@ import {
   ResponsiveModal,
   SearchableSelect,
   SegmentedControl,
+  Switch,
   TagInput,
   Text as ThemedText,
   type SearchableSelectOption,
@@ -168,6 +169,7 @@ export default function TransactionForm({ transaction }: { transaction: Transact
     isForeignCurrency,
     isRateStale,
     currentFxRate,
+    recentTransactions,
   } = useTransactionForm({ transaction });
 
   // Recently-used category *groups* float to the top of the (sheet-presented) category
@@ -263,6 +265,46 @@ export default function TransactionForm({ transaction }: { transaction: Transact
           </View>
         </View>
 
+        <View className="gap-2">
+          {!transaction.id && recentTransactions.length > 0 ? (
+            <View className="gap-2" testID="transaction-recents">
+              <ThemedText variant="label">Copy a recent transaction</ThemedText>
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                keyboardShouldPersistTaps="handled"
+                contentContainerClassName="gap-2 pb-0.5"
+              >
+                {recentTransactions.map((recent, index) => (
+                  <Chip
+                    key={recent.id ?? `${recent.name}-${index}`}
+                    label={recent.name || recent.payee || "Transaction"}
+                    iconName={recent.icon ?? undefined}
+                    onPress={() =>
+                      onSelectItem({
+                        id: recent.id ?? `recent-${index}`,
+                        label: recent.name || recent.payee || "Transaction",
+                        item: recent as any,
+                      })
+                    }
+                    testID={`transaction-recent-${recent.id ?? index}`}
+                  />
+                ))}
+              </ScrollView>
+            </View>
+          ) : null}
+
+          <SearchableSelect
+            label="Name"
+            selectedLabel={formState.data.name}
+            searchAction={nameSearchAction}
+            onSelect={option => onSelectItem({ id: option.id, label: option.label, item: option.value })}
+            allowFreeText
+            onCommitText={val => updateField("name", val)}
+            testID="field-name"
+          />
+        </View>
+
         <SegmentedControl
           options={[
             { key: "Expense", label: "Expense", tone: "danger" },
@@ -283,15 +325,6 @@ export default function TransactionForm({ transaction }: { transaction: Transact
           currencySymbol={currencySymbol}
           error={formState.touched.amount ? formState.errors.amount : undefined}
           testID="field-amount"
-        />
-
-        <SearchableSelect
-          label="Name"
-          selectedLabel={formState.data.name}
-          searchAction={nameSearchAction}
-          onSelect={option => onSelectItem({ id: option.id, label: option.label, item: option.value })}
-          allowFreeText
-          onCommitText={val => updateField("name", val)}
         />
 
         {/* Category + Account */}
@@ -470,6 +503,20 @@ export default function TransactionForm({ transaction }: { transaction: Transact
               />
             </View>
           )}
+        </View>
+
+        <View className="flex-row items-center justify-between rounded-xl border border-border bg-surface p-4">
+          <View className="min-w-0 flex-1 pr-3">
+            <ThemedText className="text-body text-ink">Void transaction</ThemedText>
+            <ThemedText className="text-caption text-ink-mute">
+              Exclude this transaction from balances and reports.
+            </ThemedText>
+          </View>
+          <Switch
+            value={Boolean(formState.data.isvoid)}
+            onValueChange={value => updateField("isvoid", value)}
+            testID="switch-isvoid"
+          />
         </View>
 
         {/* Advanced (payee, currency/FX, tags, line items — all preserved) */}
@@ -700,6 +747,15 @@ const useTransactionForm = ({ transaction }: { transaction: TransactionFormType 
   const transactionService = useTransactionService();
   const transactionItemService = useTransactionItemService();
   const configurationService = useConfigurationService();
+
+  const { data: recentTransactionData } = transactionService.useFindAllView({ limit: 6 });
+  const recentTransactions = useMemo(
+    () =>
+      (recentTransactionData ?? [])
+        .filter(item => item.type !== "Transfer" || (item.amount ?? 0) < 0)
+        .slice(0, 6),
+    [recentTransactionData],
+  );
 
   const { data: categories, isLoading: isCategoriesLoading } = transactionCategoryService.useFindAllWithGroup();
   // The category used for transfers is resolved from configuration (never by name).
@@ -1219,5 +1275,6 @@ const useTransactionForm = ({ transaction }: { transaction: TransactionFormType 
     isForeignCurrency,
     isRateStale,
     currentFxRate: fxRate,
+    recentTransactions,
   };
 };

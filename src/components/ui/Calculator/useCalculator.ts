@@ -10,6 +10,9 @@
  */
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Platform, useWindowDimensions } from "react-native";
+import { evaluateExpression, stabilizeCalculatorNumber } from "./math";
+
+export { evaluateExpression } from "./math";
 
 export interface CalcButtonDef {
   name: string;
@@ -67,78 +70,6 @@ const KEY_TO_NAME: Record<string, string> = {
   ".": "dot",
   "%": "percentage",
 };
-
-/** Normalize the display expression to plain arithmetic for the parser. */
-function normalize(expr: string): string {
-  return expr
-    .replace(/(\d|\))\s*(?=\()/g, "$1*") // implicit multiply before "("
-    .replace(/÷/g, "/")
-    .replace(/×/g, "*")
-    .replace(/x/g, "*");
-}
-
-/** Safe recursive-descent evaluator. Throws on malformed input. */
-export function evaluateExpression(raw: string): number {
-  const s = normalize(raw);
-  let i = 0;
-  const skip = () => {
-    while (s[i] === " ") i++;
-  };
-
-  const parseExpr = (): number => {
-    let left = parseTerm();
-    skip();
-    while (s[i] === "+" || s[i] === "-") {
-      const op = s[i++];
-      const right = parseTerm();
-      left = op === "+" ? left + right : left - right;
-      skip();
-    }
-    return left;
-  };
-  const parseTerm = (): number => {
-    let left = parseFactor();
-    skip();
-    while (s[i] === "*" || s[i] === "/") {
-      const op = s[i++];
-      const right = parseFactor();
-      left = op === "*" ? left * right : left / right;
-      skip();
-    }
-    return left;
-  };
-  const parseFactor = (): number => {
-    skip();
-    if (s[i] === "+") {
-      i++;
-      return parseFactor();
-    }
-    if (s[i] === "-") {
-      i++;
-      return -parseFactor();
-    }
-    if (s[i] === "(") {
-      i++;
-      const v = parseExpr();
-      skip();
-      if (s[i] !== ")") throw new Error("Unbalanced parentheses");
-      i++;
-      return v;
-    }
-    const start = i;
-    while (i < s.length && /[0-9.]/.test(s[i])) i++;
-    if (i === start) throw new Error("Expected number");
-    const num = parseFloat(s.slice(start, i));
-    if (Number.isNaN(num)) throw new Error("Invalid number");
-    return num;
-  };
-
-  const result = parseExpr();
-  skip();
-  if (i !== s.length) throw new Error("Unexpected token");
-  if (!Number.isFinite(result)) throw new Error("Not finite");
-  return result;
-}
 
 export interface UseCalculatorReturn {
   expression: string;
@@ -247,14 +178,14 @@ export function useCalculator(onSubmit: (value: string) => void, initialValue?: 
         case "percentage":
           setExpression(prev => {
             const v = parseFloat(prev);
-            return Number.isNaN(v) ? prev : (v / 100).toString();
+            return Number.isNaN(v) ? prev : stabilizeCalculatorNumber(v / 100).toString();
           });
           setLastOperation("percentage");
           return;
         case "sqrt":
           setExpression(prev => {
             const v = parseFloat(prev);
-            return Number.isNaN(v) || v < 0 ? prev : Math.sqrt(v).toString();
+            return Number.isNaN(v) || v < 0 ? prev : stabilizeCalculatorNumber(Math.sqrt(v)).toString();
           });
           setLastOperation("sqrt");
           return;

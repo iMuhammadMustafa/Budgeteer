@@ -127,22 +127,28 @@ export abstract class SupaRepository<TModel, TTable extends TableNames> implemen
     if (error) throw error;
   }
 
-  // Heterogeneous per-row updates: a single PostgREST upsert (ON CONFLICT DO
-  // UPDATE) applies all rows in one network round-trip. Rows in `data` are
-  // pre-existing (matched by id), so the conflict branch always fires and no
-  // insert-path NOT NULL constraints are hit for columns omitted from `item`.
+  // Heterogeneous per-row updates must use PATCH semantics. A partial PostgREST
+  // upsert still validates the INSERT candidate before resolving ON CONFLICT,
+  // so a payload such as `{ id, isvoid }` fails when the table has required
+  // columns (transactions.date, amount, …). Run the independent updates in
+  // parallel and keep every write tenant-scoped.
   async updateMultiple(data: Updates<TTable>[], tenantId: string): Promise<void> {
     if (data.length === 0) return;
-    const { error } = await supabase.from(this.tableName).upsert(
-      data.map(item => ({
-        ...item,
-        tenantid: tenantId,
-        updatedat: dayjs().format("YYYY-MM-DDTHH:mm:ssZ"),
-      })),
-      { onConflict: "id" },
-    );
+    const updatedat = dayjs().format("YYYY-MM-DDTHH:mm:ssZ");
+    await Promise.all(
+      data.map(async item => {
+        const { id, ...updates } = item as Updates<TTable> & { id?: string };
+        if (!id) throw new Error(`Cannot update ${this.tableName} row without an id`);
 
-    if (error) throw error;
+        const { error } = await supabase
+          .from(this.tableName)
+          .update({ ...updates, updatedat })
+          .eq("id", id)
+          .eq("tenantid", tenantId);
+
+        if (error) throw error;
+      }),
+    );
   }
 
   async createMultiple(data: Inserts<TTable>[], tenantId: string): Promise<TModel[]> {
@@ -178,4 +184,3 @@ export abstract class SupaRepository<TModel, TTable extends TableNames> implemen
     if (error) throw error;
   }
 }
-

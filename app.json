@@ -58,11 +58,7 @@
       [
         "expo-build-properties",
         {
-          "buildReactNativeFromSource": true,
-          "useHermesV1": true,
-          "android": {
-            "usePrecompiledHeaders": true
-          }
+          "useHermesV1": true
         }
       ],
       "expo-status-bar"

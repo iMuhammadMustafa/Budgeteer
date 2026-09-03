@@ -4,6 +4,7 @@ import TransactionForm, { initialTransactionState, TransactionFormType } from "@
 import { SecondaryTabBar } from "@/src/components/ui";
 import { useTransactionService } from "@/src/services/Transactions.Service";
 import { useLocalSearchParams } from "expo-router";
+import { useMemo } from "react";
 
 export default function AddTransaction() {
   const params = useLocalSearchParams();
@@ -15,6 +16,19 @@ export default function AddTransaction() {
 
   const { data: transactionById, isLoading } = transactionService.useFindById(id);
 
+  const prefilledTransaction = useMemo<TransactionFormType>(() => {
+    const asString = (value: unknown) =>
+      Array.isArray(value) ? value[0] : typeof value === "string" ? value : undefined;
+    const requestedType = asString(params.type);
+    const type = (["Expense", "Income", "Transfer"] as const).find(option => option === requestedType);
+    return {
+      ...initialTransactionState,
+      accountid: asString(params.accountid) ?? initialTransactionState.accountid,
+      categoryid: asString(params.categoryid) ?? initialTransactionState.categoryid,
+      type: type ?? initialTransactionState.type,
+    };
+  }, [params.accountid, params.categoryid, params.type]);
+
   if (isLoading) {
     return <TransactionFormSkeleton />;
   }
@@ -23,12 +37,12 @@ export default function AddTransaction() {
     {
       id: 1,
       name: "Single",
-      render: () => <TransactionForm transaction={transactionById ?? initialTransactionState} />,
+      render: () => <TransactionForm transaction={transactionById ?? prefilledTransaction} />,
     },
     {
       id: 2,
       name: "Multiple",
-      render: () => <MultipleTransactions transaction={transactionById ?? initialTransactionState} />,
+      render: () => <MultipleTransactions transaction={transactionById ?? prefilledTransaction} />,
     },
   ];
 
