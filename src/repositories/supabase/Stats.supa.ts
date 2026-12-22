@@ -10,7 +10,7 @@ import {
   TransactionType,
 } from "@/src/types/database/Tables.Types";
 import dayjs from "dayjs";
-import { IStatsRepository } from "../interfaces/IStatsRepository";
+import { DailyTransactionsView, MonthlyTransactionsTypesView, MonthlyCategoriesTransactionsView, IStatsRepository } from "../interfaces/IStatsRepository";
 
 export class StatsSupaRepository implements IStatsRepository {
   async getStatsDailyTransactions(
@@ -18,9 +18,10 @@ export class StatsSupaRepository implements IStatsRepository {
     startDate?: string,
     endDate?: string,
     type?: TransactionType,
+    view: DailyTransactionsView = ViewNames.StatsDailyTransactions,
   ): Promise<StatsDailyTransactions[]> {
     let query = supabase
-      .from(ViewNames.StatsDailyTransactions)
+      .from(view)
       .select()
       .eq("tenantid", tenantId)
       .gte("date", startDate ?? dayjs().startOf("week").toISOString())
@@ -40,9 +41,10 @@ export class StatsSupaRepository implements IStatsRepository {
     tenantId: string,
     startDate?: string,
     endDate?: string,
+    view: MonthlyTransactionsTypesView = ViewNames.StatsMonthlyTransactionsTypes,
   ): Promise<StatsMonthlyTransactionsTypes[]> {
     const { data, error } = await supabase
-      .from(ViewNames.StatsMonthlyTransactionsTypes)
+      .from(view)
       .select()
       .eq("tenantid", tenantId)
       .gte("date", startDate ?? dayjs().startOf("week").toISOString())
@@ -56,6 +58,7 @@ export class StatsSupaRepository implements IStatsRepository {
     tenantId: string,
     startDate?: string,
     endDate?: string,
+    view: MonthlyCategoriesTransactionsView = ViewNames.StatsMonthlyCategoriesTransactions,
   ): Promise<StatsMonthlyCategoriesTransactions[]> {
     const formattedStartDate = startDate
       ? dayjs(startDate).startOf("month").format("YYYY-MM-DD")
@@ -66,7 +69,7 @@ export class StatsSupaRepository implements IStatsRepository {
       : dayjs().endOf("month").format("YYYY-MM-DD");
 
     const { data, error } = await supabase
-      .from(ViewNames.StatsMonthlyCategoriesTransactions)
+      .from(view)
       .select()
       .eq("tenantid", tenantId)
       .in("type", ["Expense", "Adjustment"])

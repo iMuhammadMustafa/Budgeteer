@@ -69,6 +69,8 @@ export type Database = {
           currency: string
           description: string | null
           displayorder: number
+          excludefromstats: boolean
+          excludedreports: number
           icon: string
           id: string
           isdeleted: boolean
@@ -89,6 +91,8 @@ export type Database = {
           currency?: string
           description?: string | null
           displayorder?: number
+          excludefromstats?: boolean
+          excludedreports?: number
           icon?: string
           id?: string
           isdeleted?: boolean
@@ -109,6 +113,8 @@ export type Database = {
           currency?: string
           description?: string | null
           displayorder?: number
+          excludefromstats?: boolean
+          excludedreports?: number
           icon?: string
           id?: string
           isdeleted?: boolean
@@ -870,6 +876,8 @@ export type Database = {
           },
         ]
       }
+      stats_dailytransactions_week: Database["public"]["Views"]["stats_dailytransactions"]
+      stats_dailytransactions_calendarsummary: Database["public"]["Views"]["stats_dailytransactions"]
       stats_dailytransactions: {
         Row: {
           date: string | null
@@ -911,6 +919,8 @@ export type Database = {
           },
         ]
       }
+      stats_monthlycategoriestransactions_groups: Database["public"]["Views"]["stats_monthlycategoriestransactions"]
+      stats_monthlycategoriestransactions_summary: Database["public"]["Views"]["stats_monthlycategoriestransactions"]
       stats_monthlycategoriestransactions: {
         Row: {
           categorybudgetamount: number | null
@@ -934,6 +944,10 @@ export type Database = {
         }
         Relationships: []
       }
+      stats_monthlytransactionstypes_income: Database["public"]["Views"]["stats_monthlytransactionstypes"]
+      stats_monthlytransactionstypes_spending: Database["public"]["Views"]["stats_monthlytransactionstypes"]
+      stats_monthlytransactionstypes_netflow: Database["public"]["Views"]["stats_monthlytransactionstypes"]
+      stats_monthlytransactionstypes_savingsrate: Database["public"]["Views"]["stats_monthlytransactionstypes"]
       stats_monthlytransactionstypes: {
         Row: {
           date: string | null
@@ -948,6 +962,13 @@ export type Database = {
           month: string | null
           tenantid: string | null
           total_net_worth: number | null
+        }
+        Relationships: []
+      }
+      stats_includedaccountbalance: {
+        Row: {
+          tenantid: string | null
+          totalbalance: number | null
         }
         Relationships: []
       }
@@ -1033,6 +1054,8 @@ export type Database = {
           currency: string | null
           description: string | null
           displayorder: number | null
+          excludefromstats: boolean | null
+          excludedreports: number | null
           icon: string | null
           id: string | null
           isdeleted: boolean | null

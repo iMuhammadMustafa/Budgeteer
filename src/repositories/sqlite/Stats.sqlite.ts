@@ -8,18 +8,19 @@ import {
     TransactionType,
 } from "@/src/types/database/Tables.Types";
 import { getSqliteDB } from "@/src/types/database/sqlite";
-import { IStatsRepository } from "../interfaces/IStatsRepository";
+import { DailyTransactionsView, MonthlyTransactionsTypesView, MonthlyCategoriesTransactionsView, IStatsRepository } from "../interfaces/IStatsRepository";
 
 export class StatsSqliteRepository implements IStatsRepository {
     async getStatsDailyTransactions(
         tenantId: string,
         startDate?: string,
         endDate?: string,
-        type?: TransactionType
-    ): Promise<StatsDailyTransactions[]> {
+        type?: TransactionType,
+        view: DailyTransactionsView = ViewNames.StatsDailyTransactions,
+      ): Promise<StatsDailyTransactions[]> {
         const db = await getSqliteDB();
 
-        let query = `SELECT * FROM ${ViewNames.StatsDailyTransactions} WHERE tenantid = ?`;
+        let query = `SELECT * FROM ${view} WHERE tenantid = ?`;
         const params: any[] = [tenantId];
 
         if (startDate) {
@@ -44,11 +45,12 @@ export class StatsSqliteRepository implements IStatsRepository {
     async getStatsMonthlyTransactionsTypes(
         tenantId: string,
         startDate?: string,
-        endDate?: string
-    ): Promise<StatsMonthlyTransactionsTypes[]> {
+        endDate?: string,
+        view: MonthlyTransactionsTypesView = ViewNames.StatsMonthlyTransactionsTypes,
+      ): Promise<StatsMonthlyTransactionsTypes[]> {
         const db = await getSqliteDB();
 
-        let query = `SELECT * FROM ${ViewNames.StatsMonthlyTransactionsTypes} WHERE tenantid = ?`;
+        let query = `SELECT * FROM ${view} WHERE tenantid = ?`;
         const params: any[] = [tenantId];
 
         if (startDate) {
@@ -69,11 +71,12 @@ export class StatsSqliteRepository implements IStatsRepository {
     async getStatsMonthlyCategoriesTransactions(
         tenantId: string,
         startDate?: string,
-        endDate?: string
-    ): Promise<StatsMonthlyCategoriesTransactions[]> {
+        endDate?: string,
+        view: MonthlyCategoriesTransactionsView = ViewNames.StatsMonthlyCategoriesTransactions,
+      ): Promise<StatsMonthlyCategoriesTransactions[]> {
         const db = await getSqliteDB();
 
-        let query = `SELECT * FROM ${ViewNames.StatsMonthlyCategoriesTransactions} WHERE tenantid = ?`;
+        let query = `SELECT * FROM ${view} WHERE tenantid = ?`;
         const params: any[] = [tenantId];
 
         if (startDate) {

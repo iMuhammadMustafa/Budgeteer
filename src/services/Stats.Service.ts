@@ -1,3 +1,5 @@
+import { DailyTransactionsView, MonthlyCategoriesTransactionsView, MonthlyTransactionsTypesView } from "@/src/repositories/interfaces/IStatsRepository";
+import { ViewNames } from "@/src/types/database/TableNames";
 import { useAuth } from "@/src/providers/AuthProvider";
 import { resolveTenantId } from "@/src/utils/tenant";
 import { queryClient } from "@/src/providers/QueryProvider";
@@ -48,16 +50,19 @@ export interface IStatsService {
     endDate: string,
     type?: TransactionType,
     enabled?: boolean,
+    view?: DailyTransactionsView,
   ) => ReturnType<typeof useQuery<StatsDailyTransactions[]>>;
   useGetStatsMonthlyTransactionsTypes: (
     startDate?: string,
     endDate?: string,
     enabled?: boolean,
+    view?: MonthlyTransactionsTypesView,
   ) => ReturnType<typeof useQuery<DoubleBarPoint[]>>;
   useGetStatsMonthlyCategoriesTransactions: (
     startDate?: string,
     endDate?: string,
     enabled?: boolean,
+    view?: MonthlyCategoriesTransactionsView,
   ) => ReturnType<
     typeof useQuery<{
       groups: (PieData & { id: string })[];
@@ -104,23 +109,22 @@ export function useStatsService(): IStatsService {
     startDate: string,
     endDate: string,
     type?: TransactionType,
-    enabled: boolean = true,
-  ) => {
+    enabled: boolean = true, view: DailyTransactionsView = ViewNames.StatsDailyTransactions) => {
     return useQuery<StatsDailyTransactions[]>({
-      queryKey: queryKeys.stats.dailyRaw(startDate, endDate, type, tenantId),
+      queryKey: [...queryKeys.stats.dailyRaw(startDate, endDate, type, tenantId), view],
       queryFn: async () => {
-        return statsRepo.getStatsDailyTransactions(tenantId, startDate, endDate, type);
+        return statsRepo.getStatsDailyTransactions(tenantId, startDate, endDate, type, view);
       },
       enabled: !!tenantId && enabled,
       placeholderData: (prev: any) => prev,
     });
   };
 
-  const useGetStatsMonthlyTransactionsTypes = (startDate?: string, endDate?: string, enabled: boolean = true) => {
+  const useGetStatsMonthlyTransactionsTypes = (startDate?: string, endDate?: string, enabled: boolean = true, view: MonthlyTransactionsTypesView = ViewNames.StatsMonthlyTransactionsTypes) => {
     return useQuery({
-      queryKey: queryKeys.stats.monthlyTypes(startDate, endDate, tenantId),
+      queryKey: [...queryKeys.stats.monthlyTypes(startDate, endDate, tenantId), view],
       queryFn: async () => {
-        const data = await statsRepo.getStatsMonthlyTransactionsTypes(tenantId, startDate, endDate);
+        const data = await statsRepo.getStatsMonthlyTransactionsTypes(tenantId, startDate, endDate, view);
         return getStatsMonthlyTransactionsTypesHelper(data);
       },
       enabled: !!tenantId && enabled,
@@ -128,14 +132,14 @@ export function useStatsService(): IStatsService {
     });
   };
 
-  const useGetStatsMonthlyCategoriesTransactions = (startDate?: string, endDate?: string, enabled: boolean = true) => {
+  const useGetStatsMonthlyCategoriesTransactions = (startDate?: string, endDate?: string, enabled: boolean = true, view: MonthlyCategoriesTransactionsView = ViewNames.StatsMonthlyCategoriesTransactions) => {
     return useQuery<{
       groups: (PieData & { id: string })[];
       categories: (PieData & { id: string })[];
     }>({
-      queryKey: queryKeys.stats.monthlyCategories(startDate, endDate, tenantId),
+      queryKey: [...queryKeys.stats.monthlyCategories(startDate, endDate, tenantId), view],
       queryFn: async () => {
-        const data = await statsRepo.getStatsMonthlyCategoriesTransactions(tenantId, startDate, endDate);
+        const data = await statsRepo.getStatsMonthlyCategoriesTransactions(tenantId, startDate, endDate, view);
         return getStatsMonthlyCategoriesTransactionsDashboardHelper(data);
       },
       enabled: !!tenantId && enabled,
@@ -160,7 +164,7 @@ export function useStatsService(): IStatsService {
       queryKey: queryKeys.stats.monthlyCategoriesRaw(startDate, endDate, tenantId),
       queryFn: async () => {
         if (!tenantId) throw new Error("Tenant ID not found in session");
-        return statsRepo.getStatsMonthlyCategoriesTransactions(tenantId, startDate, endDate);
+        return statsRepo.getStatsMonthlyCategoriesTransactions(tenantId, startDate, endDate, ViewNames.StatsMonthlyCategoriesTransactionsSummary);
       },
       enabled: !!tenantId,
     });

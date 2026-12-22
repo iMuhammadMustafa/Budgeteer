@@ -44,6 +44,7 @@ export interface PeriodControl {
 }
 
 export interface DashboardChartsProps {
+  hasExcludedAccounts?: boolean;
   weeklyTransactionTypesData?: BarDataType[];
   dailyTransactionTypesData?: MyCalendarData;
   yearlyTransactionsTypes?: DoubleBarPoint[];

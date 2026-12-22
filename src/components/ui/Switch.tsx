@@ -12,14 +12,16 @@ export interface SwitchProps {
   value: boolean;
   onValueChange: (value: boolean) => void;
   disabled?: boolean;
+  accessibilityLabel?: string;
   haptic?: HapticType | false;
   testID?: string;
 }
 
-export function Switch({ value, onValueChange, disabled = false, haptic = "selection", testID = "switch" }: SwitchProps) {
+export function Switch({ value, onValueChange, accessibilityLabel, disabled = false, haptic = "selection", testID = "switch" }: SwitchProps) {
   const { colors } = useTheme();
   return (
     <RNSwitch
+      accessibilityLabel={accessibilityLabel}
       value={value}
       disabled={disabled}
       onValueChange={v => {

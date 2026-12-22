@@ -159,7 +159,7 @@ export function useDashboardChartConfigs(props: DashboardChartsProps, colors: Th
       key: "netWorthYear",
       order: 5,
       detailType: DashboardViewSelectionType.PIE, // net worth has no dedicated detail view; not routed to
-      title: "Net Worth Growth",
+      title: props.hasExcludedAccounts ? "Included Account Growth" : "Net Worth Growth",
       period: periodControls.netWorthYear.chartCardPeriod,
       loading: periodControls.netWorthYear.loading,
       node: (

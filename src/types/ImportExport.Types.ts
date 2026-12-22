@@ -275,6 +275,8 @@ export const TABLE_SCHEMAS: Record<TableNames, TableSchema> = {
             notes: { type: "string", required: false },
             owner: { type: "string", required: false },
             displayorder: { type: "number", required: false },
+            excludefromstats: { type: "boolean", required: false },
+            excludedreports: { type: "number", required: false },
             statementdate: { type: "number", required: false },
             categoryid: {
                 type: "string",

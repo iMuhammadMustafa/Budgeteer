@@ -33,6 +33,10 @@ export default function DashboardIndex() {
     sparkline,
     totalbalance,
     accountsCount,
+    hasExcludedAccounts,
+    hasExcludedNetWorth,
+    netFlow,
+    savingsRate,
   } = useDashboard();
 
   if (isLoading) {
@@ -47,6 +51,10 @@ export default function DashboardIndex() {
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
     >
       <DashboardOverview
+        hasExcludedAccounts={hasExcludedAccounts}
+        hasExcludedNetWorth={hasExcludedNetWorth}
+        netFlow={netFlow}
+        savingsRate={savingsRate}
         totalBalance={totalbalance}
         accountsCount={accountsCount}
         income={income}
@@ -55,6 +63,7 @@ export default function DashboardIndex() {
         onRefresh={onRefresh}
       />
       <DashboardCharts
+        hasExcludedAccounts={hasExcludedNetWorth}
         weeklyTransactionTypesData={weeklyTransactionTypesData}
         dailyTransactionTypesData={dailyTransactionTypesData}
         yearlyTransactionsTypes={yearlyTransactionsTypes}

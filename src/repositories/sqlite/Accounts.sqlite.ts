@@ -174,11 +174,11 @@ export class AccountSqliteRepository
         return transaction;
     }
 
-    async getTotalAccountBalance(tenantId: string): Promise<{ totalbalance: number } | null> {
+    async getTotalAccountBalance(tenantId: string, includedOnly = false): Promise<{ totalbalance: number } | null> {
         const db = await getSqliteDB();
 
         const result = await db.getFirstAsync<{ totalbalance: number }>(
-            `SELECT totalbalance FROM ${ViewNames.StatsTotalAccountBalance} WHERE tenantid = ?`,
+            `SELECT totalbalance FROM ${includedOnly ? ViewNames.StatsIncludedAccountBalance : ViewNames.StatsTotalAccountBalance} WHERE tenantid = ?`,
             [tenantId]
         );
 

@@ -9,6 +9,7 @@
  * ("period"). It defaults to "focused" when the drill carried an item, else "period". Tapping the
  * chart re-picks the focused item.
  */
+import { ViewNames } from "@/src/types/database/TableNames";
 import { useCallback, useMemo, useState } from "react";
 import { router, useLocalSearchParams } from "expo-router";
 import dayjs from "dayjs";
@@ -69,11 +70,13 @@ export default function useDetailsViewModel() {
     dailyEnd ?? "",
     undefined,
     isDayish && !!dailyStart,
+    isBar ? ViewNames.StatsDailyTransactionsWeek : ViewNames.StatsDailyTransactions,
   );
   const { data: monthlyCats = { categories: [], groups: [] } } = statsService.useGetStatsMonthlyCategoriesTransactions(
     periodStart,
     periodEnd,
     isPie,
+    params.pieType === "group" ? ViewNames.StatsMonthlyCategoriesTransactionsGroups : ViewNames.StatsMonthlyCategoriesTransactions,
   );
   const { data: yearlyTypes = [] } = statsService.useGetStatsMonthlyTransactionsTypes(periodStart, periodEnd, isDouble);
 

@@ -72,9 +72,9 @@ export class AccountSupaRepository extends SupaRepository<Account, TableNames.Ac
     return data;
   }
 
-  async getTotalAccountBalance(tenantId: string): Promise<{ totalbalance: number } | null> {
+  async getTotalAccountBalance(tenantId: string, includedOnly = false): Promise<{ totalbalance: number } | null> {
     const { data, error } = await supabase
-      .from(ViewNames.StatsTotalAccountBalance)
+      .from(includedOnly ? ViewNames.StatsIncludedAccountBalance : ViewNames.StatsTotalAccountBalance)
       .select("totalbalance")
       .eq("tenantid", tenantId)
       .single();

@@ -15,6 +15,10 @@ import { usePrimaryCurrency } from "@/src/services/UserPreferences.Service";
 export interface DashboardOverviewProps {
   totalBalance: number;
   accountsCount: number;
+  hasExcludedAccounts?: boolean;
+  hasExcludedNetWorth?: boolean;
+  netFlow: number;
+  savingsRate: number;
   income: number;
   spending: number;
   sparkline: number[];
@@ -31,6 +35,10 @@ function greeting() {
 export default function DashboardOverview({
   totalBalance,
   accountsCount,
+  hasExcludedAccounts,
+  hasExcludedNetWorth,
+  netFlow,
+  savingsRate,
   income,
   spending,
   sparkline,
@@ -41,8 +49,6 @@ export default function DashboardOverview({
   const { width } = useWindowDimensions();
   const isWide = width >= 768;
 
-  const netFlow = income - spending;
-  const savingsRate = income > 0 ? Math.round((netFlow / income) * 100) : 0;
 
   return (
     <View className="gap-4">
@@ -70,7 +76,7 @@ export default function DashboardOverview({
       <Card className={`items-center justify-between gap-4 ${isWide ? "flex-row" : "flex-col"}`}>
         <View className="gap-2">
           <Text variant="overline">
-            Total balance · {accountsCount} {accountsCount === 1 ? "account" : "accounts"}
+            {hasExcludedAccounts ? "Balance of included accounts" : "Total balance"} · {accountsCount} {accountsCount === 1 ? "account" : "accounts"}
           </Text>
           <Text variant="moneyLg" className="text-display">
             {formatCurrency(totalBalance, false)}
@@ -86,7 +92,7 @@ export default function DashboardOverview({
         </View>
         {sparkline.length > 1 && (
           <View className="gap-2">
-            <Text variant="overline">Net worth · last {sparkline.length} mo</Text>
+            <Text variant="overline">{hasExcludedNetWorth ? "Included accounts" : "Net worth"} · last {sparkline.length} mo</Text>
             <MiniBarChart values={sparkline} color={colors.primary} height={64} className="w-40" />
           </View>
         )}

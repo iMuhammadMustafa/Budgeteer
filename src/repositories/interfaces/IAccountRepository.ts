@@ -8,6 +8,6 @@ export interface IAccountRepository extends IRepository<Account, TableNames.Acco
   findByIdWithBalance(id: string, tenantId: string): Promise<(Account & { runningbalance: number }) | null>;
   updateAccountBalance(accountid: string, amount: number, tenantId: string): Promise<number>;
   getAccountOpenedTransaction(accountid: string, tenantId: string): Promise<{ id: string; amount: number }>;
-  getTotalAccountBalance(tenantId: string): Promise<{ totalbalance: number } | null>;
+  getTotalAccountBalance(tenantId: string, includedOnly?: boolean): Promise<{ totalbalance: number } | null>;
   getAccountRunningBalance(accountid: string, tenantId: string): Promise<{ runningbalance: number } | null>;
 }

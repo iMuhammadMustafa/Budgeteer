@@ -14,7 +14,7 @@ import { queryKeys } from "./queryKeys";
 
 export interface IAccountService extends IService<Account, TableNames.Accounts> {
   useFindAllWithCategory: (isDeleted?: boolean) => ReturnType<typeof useQuery<Account[]>>;
-  useGetTotalAccountsBalance: () => ReturnType<typeof useQuery<{ totalbalance: number } | null>>;
+  useGetTotalAccountsBalance: (includedOnly?: boolean) => ReturnType<typeof useQuery<{ totalbalance: number } | null>>;
   useGetAccountOpenedTransaction: (id?: string) => ReturnType<typeof useQuery<any>>;
   useUpdateAccountBalance: () => ReturnType<typeof useMutation<number, Error, { accountId: string; amount: number }>>;
   useUpdateAccountOpenedTransaction: () => ReturnType<typeof useMutation<any, Error, { id: string; amount: number }>>;
@@ -44,11 +44,11 @@ export function useAccountService(): IAccountService {
     });
   };
 
-  const useGetTotalAccountsBalance = () => {
+  const useGetTotalAccountsBalance = (includedOnly = false) => {
     return useQuery<{ totalbalance: number } | null>({
-      queryKey: queryKeys.accounts.totalBalance(tenantId),
+      queryKey: [...queryKeys.accounts.totalBalance(tenantId), includedOnly],
       queryFn: async () => {
-        return accountRepo.getTotalAccountBalance(tenantId);
+        return accountRepo.getTotalAccountBalance(tenantId, includedOnly);
       },
       enabled: !!tenantId,
     });
@@ -194,6 +194,13 @@ export function useAccountService(): IAccountService {
         );
       },
       onSuccess: async (_, data) => {
+        if ((data.form.excludefromstats !== undefined && data.form.excludefromstats !== data.original?.excludefromstats)
+          || (data.form.excludedreports !== undefined && data.form.excludedreports !== data.original?.excludedreports)) {
+          await Promise.all([
+            queryKeys.stats.dailyAll, queryKeys.stats.monthlyCategoriesAll, queryKeys.stats.monthlyTypesAll,
+            queryKeys.stats.monthlyAccountsAll, queryKeys.stats.netWorthAll,
+          ].map(queryKey => queryClient.invalidateQueries({ queryKey })));
+        }
         await queryClient.invalidateQueries({ queryKey: queryKeys.accounts.all });
         await queryClient.invalidateQueries({ queryKey: queryKeys.transactions.all });
         await queryClient.invalidateQueries({ queryKey: queryKeys.transactions.viewAll });

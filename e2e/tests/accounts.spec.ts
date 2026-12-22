@@ -15,6 +15,7 @@ import {
 import { expect } from "@playwright/test";
 import {
   navigateToAccounts,
+  navigateToDashboard,
   navigateToAddTransaction,
   navigateToRestoreAccounts,
 } from "../utils/helpers/navigation";
@@ -48,6 +49,20 @@ test.describe("accounts CRUD", () => {
 
     await expect(listItem(page, updated)).toBeVisible();
     await expect(listItem(page, original)).toHaveCount(0);
+  });
+
+  test("excludes an account from selected dashboard reports", async ({ page }) => {
+    await createAccount(page, { name: "Investment", categoryName: "Cash", balance: "250" });
+    const id = await getItemId(page, "Investment");
+    await openEditFormById(page, id);
+    await page.getByRole("button", { name: /Individual reports/ }).click();
+    await page.getByTestId("account-exclude-Balance").click();
+    await page.getByTestId("account-save").click();
+    await waitForOverlayClosed(page);
+    await expect(listItem(page, "Investment")).toContainText("$250.00");
+    await navigateToDashboard(page);
+    await expect(page.getByText(/Balance of included accounts.*0 accounts/i)).toBeVisible();
+    await expect(page.getByText("Net Worth Growth", { exact: true }).first()).toBeVisible();
   });
 
   test("deletes an account", async ({ page }) => {

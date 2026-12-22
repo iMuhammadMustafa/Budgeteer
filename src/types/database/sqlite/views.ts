@@ -1,3 +1,4 @@
+import { AccountReport } from "../../AccountReports";
 import { TableNames, ViewNames } from "../TableNames";
 
 /**
@@ -103,38 +104,46 @@ export const CREATE_SEARCH_DISTINCT_TRANSACTIONS_VIEW = `
 /**
  * Daily transaction totals by type
  */
-export const CREATE_STATS_DAILY_TRANSACTIONS_VIEW = `
-  CREATE VIEW IF NOT EXISTS ${ViewNames.StatsDailyTransactions} AS
+const createDailyTransactions = (view: ViewNames, report: AccountReport) => `
+  CREATE VIEW IF NOT EXISTS ${view} AS
   SELECT 
     t.date,
     t.type,
     t.tenantid,
     SUM(t.amount) AS sum
   FROM ${TableNames.Transactions} t
+  JOIN ${TableNames.Accounts} a ON a.id = t.accountid AND a.excludefromstats = 0
+    AND (a.excludedreports & ${report}) = 0
   WHERE t.isdeleted = 0 AND t.isvoid = 0
   GROUP BY t.date, t.type, t.tenantid
 `;
 
+export const CREATE_STATS_DAILY_TRANSACTIONS_VIEW = createDailyTransactions(ViewNames.StatsDailyTransactions, AccountReport.Calendar);
+
 /**
  * Monthly transaction totals by type
  */
-export const CREATE_STATS_MONTHLY_TRANSACTION_TYPES_VIEW = `
-  CREATE VIEW IF NOT EXISTS ${ViewNames.StatsMonthlyTransactionsTypes} AS
+const createMonthlyTransactionsTypes = (view: ViewNames, report: AccountReport) => `
+  CREATE VIEW IF NOT EXISTS ${view} AS
   SELECT 
     strftime('%Y-%m-01', t.date) AS date,
     t.type,
     t.tenantid,
     SUM(t.amount) AS sum
   FROM ${TableNames.Transactions} t
+  JOIN ${TableNames.Accounts} a ON a.id = t.accountid AND a.excludefromstats = 0
+    AND (a.excludedreports & ${report}) = 0
   WHERE t.isdeleted = 0 AND t.isvoid = 0
   GROUP BY strftime('%Y-%m-01', t.date), t.type, t.tenantid
 `;
 
+export const CREATE_STATS_MONTHLY_TRANSACTION_TYPES_VIEW = createMonthlyTransactionsTypes(ViewNames.StatsMonthlyTransactionsTypes, AccountReport.Earnings);
+
 /**
  * Monthly transaction totals by category with category and group details
  */
-export const CREATE_STATS_MONTHLY_CATEGORIES_VIEW = `
-  CREATE VIEW IF NOT EXISTS ${ViewNames.StatsMonthlyCategoriesTransactions} AS
+const createMonthlyCategoriesTransactions = (view: ViewNames, report: AccountReport) => `
+  CREATE VIEW IF NOT EXISTS ${view} AS
   SELECT 
     strftime('%Y-%m-01', t.date) AS date,
     t.type,
@@ -155,6 +164,8 @@ export const CREATE_STATS_MONTHLY_CATEGORIES_VIEW = `
     tg.budgetfrequency AS groupbudgetfrequency,
     SUM(t.amount) AS sum
   FROM ${TableNames.Transactions} t
+  JOIN ${TableNames.Accounts} a ON a.id = t.accountid AND a.excludefromstats = 0
+    AND (a.excludedreports & ${report}) = 0
   LEFT JOIN ${TableNames.TransactionCategories} tc ON t.categoryid = tc.id
   LEFT JOIN ${TableNames.TransactionGroups} tg ON tc.groupid = tg.id
   WHERE t.isdeleted = 0 AND t.isvoid = 0
@@ -162,6 +173,8 @@ export const CREATE_STATS_MONTHLY_CATEGORIES_VIEW = `
            tc.name, tc.icon, tc.color, tc.displayorder, tc.budgetamount, tc.budgetfrequency,
            tc.groupid, tg.name, tg.icon, tg.color, tg.displayorder, tg.budgetamount, tg.budgetfrequency
 `;
+
+export const CREATE_STATS_MONTHLY_CATEGORIES_VIEW = createMonthlyCategoriesTransactions(ViewNames.StatsMonthlyCategoriesTransactions, AccountReport.Categories);
 
 /**
  * Monthly transaction totals by account
@@ -175,7 +188,7 @@ export const CREATE_STATS_MONTHLY_ACCOUNTS_VIEW = `
     a.name AS account,
     SUM(t.amount) AS sum
   FROM ${TableNames.Transactions} t
-  LEFT JOIN ${TableNames.Accounts} a ON t.accountid = a.id
+  JOIN ${TableNames.Accounts} a ON a.id = t.accountid AND a.excludefromstats = 0
   WHERE t.isdeleted = 0 AND t.isvoid = 0
   GROUP BY strftime('%Y-%m-01', t.date), t.tenantid, t.accountid, a.name
 `;
@@ -190,6 +203,7 @@ export const CREATE_STATS_NET_WORTH_GROWTH_VIEW = `
     t.tenantid,
     SUM(t.amount) AS total_net_worth
   FROM ${TableNames.Transactions} t
+  JOIN ${TableNames.Accounts} a ON a.id = t.accountid AND a.excludefromstats = 0 AND (a.excludedreports & ${AccountReport.NetWorth}) = 0
   WHERE t.isdeleted = 0 AND t.isvoid = 0
   GROUP BY strftime('%Y-%m-01', t.date), t.tenantid
 `;
@@ -197,8 +211,8 @@ export const CREATE_STATS_NET_WORTH_GROWTH_VIEW = `
 /**
  * Total account balance per tenant
  */
-export const CREATE_STATS_TOTAL_ACCOUNT_BALANCE_VIEW = `
-  CREATE VIEW IF NOT EXISTS ${ViewNames.StatsTotalAccountBalance} AS
+const totalBalanceView = (view: ViewNames, includedOnly: boolean) => `
+  CREATE VIEW IF NOT EXISTS ${view} AS
   SELECT 
     a.tenantid,
     SUM(
@@ -213,8 +227,11 @@ export const CREATE_STATS_TOTAL_ACCOUNT_BALANCE_VIEW = `
     ) AS totalbalance
   FROM ${TableNames.Accounts} a
   WHERE a.isdeleted = 0
+    ${includedOnly ? `AND a.excludefromstats = 0 AND (a.excludedreports & ${AccountReport.Balance}) = 0` : ""}
   GROUP BY a.tenantid
 `;
+
+export const CREATE_STATS_TOTAL_ACCOUNT_BALANCE_VIEW = totalBalanceView(ViewNames.StatsTotalAccountBalance, false);
 
 /**
  * All view creation statements
@@ -224,11 +241,20 @@ export const ALL_CREATE_VIEWS = [
   CREATE_ACCOUNTS_WITH_RUNNING_BALANCE_VIEW,
   CREATE_SEARCH_DISTINCT_TRANSACTIONS_VIEW,
   CREATE_STATS_DAILY_TRANSACTIONS_VIEW,
+  createDailyTransactions(ViewNames.StatsDailyTransactionsWeek, AccountReport.Week),
+  createDailyTransactions(ViewNames.StatsDailyTransactionsCalendarSummary, AccountReport.CalendarSummary),
   CREATE_STATS_MONTHLY_TRANSACTION_TYPES_VIEW,
+  createMonthlyTransactionsTypes(ViewNames.StatsMonthlyTransactionsTypesIncome, AccountReport.Income),
+  createMonthlyTransactionsTypes(ViewNames.StatsMonthlyTransactionsTypesSpending, AccountReport.Spending),
+  createMonthlyTransactionsTypes(ViewNames.StatsMonthlyTransactionsTypesNetFlow, AccountReport.NetFlow),
+  createMonthlyTransactionsTypes(ViewNames.StatsMonthlyTransactionsTypesSavingsRate, AccountReport.SavingsRate),
   CREATE_STATS_MONTHLY_CATEGORIES_VIEW,
+  createMonthlyCategoriesTransactions(ViewNames.StatsMonthlyCategoriesTransactionsGroups, AccountReport.Groups),
+  createMonthlyCategoriesTransactions(ViewNames.StatsMonthlyCategoriesTransactionsSummary, AccountReport.Summary),
   CREATE_STATS_MONTHLY_ACCOUNTS_VIEW,
   CREATE_STATS_NET_WORTH_GROWTH_VIEW,
   CREATE_STATS_TOTAL_ACCOUNT_BALANCE_VIEW,
+  totalBalanceView(ViewNames.StatsIncludedAccountBalance, true),
 ];
 
 /**
@@ -238,10 +264,19 @@ export const ALL_DROP_VIEWS = [
   `DROP VIEW IF EXISTS ${ViewNames.TransactionsView}`,
   `DROP VIEW IF EXISTS ${ViewNames.ViewAccountsWithRunningBalance}`,
   `DROP VIEW IF EXISTS ${ViewNames.SearchDistinctTransactions}`,
+  `DROP VIEW IF EXISTS ${ViewNames.StatsDailyTransactionsWeek}`,
+  `DROP VIEW IF EXISTS ${ViewNames.StatsDailyTransactionsCalendarSummary}`,
   `DROP VIEW IF EXISTS ${ViewNames.StatsDailyTransactions}`,
+  `DROP VIEW IF EXISTS ${ViewNames.StatsMonthlyTransactionsTypesIncome}`,
+  `DROP VIEW IF EXISTS ${ViewNames.StatsMonthlyTransactionsTypesSpending}`,
+  `DROP VIEW IF EXISTS ${ViewNames.StatsMonthlyTransactionsTypesNetFlow}`,
+  `DROP VIEW IF EXISTS ${ViewNames.StatsMonthlyTransactionsTypesSavingsRate}`,
   `DROP VIEW IF EXISTS ${ViewNames.StatsMonthlyTransactionsTypes}`,
+  `DROP VIEW IF EXISTS ${ViewNames.StatsMonthlyCategoriesTransactionsGroups}`,
+  `DROP VIEW IF EXISTS ${ViewNames.StatsMonthlyCategoriesTransactionsSummary}`,
   `DROP VIEW IF EXISTS ${ViewNames.StatsMonthlyCategoriesTransactions}`,
   `DROP VIEW IF EXISTS ${ViewNames.StatsMonthlyAccountsTransactions}`,
   `DROP VIEW IF EXISTS ${ViewNames.StatsNetWorthGrowth}`,
+  `DROP VIEW IF EXISTS ${ViewNames.StatsIncludedAccountBalance}`,
   `DROP VIEW IF EXISTS ${ViewNames.StatsTotalAccountBalance}`,
 ];

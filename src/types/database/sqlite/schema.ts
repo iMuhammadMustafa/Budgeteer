@@ -35,6 +35,8 @@ export const CREATE_ACCOUNTS_TABLE = `
     owner TEXT,
     displayorder INTEGER NOT NULL DEFAULT 0,
     statementdate INTEGER,
+    excludefromstats INTEGER NOT NULL DEFAULT 0,
+    excludedreports INTEGER NOT NULL DEFAULT 0,
     categoryid TEXT NOT NULL,
     tenantid TEXT NOT NULL,
     isdeleted INTEGER NOT NULL DEFAULT 0,

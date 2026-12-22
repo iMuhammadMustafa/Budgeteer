@@ -60,6 +60,9 @@ function keysForTable(table: string): readonly (readonly unknown[])[] {
         queryKeys.accounts.all,
         queryKeys.transactions.all,
         queryKeys.transactions.viewAll,
+        queryKeys.stats.dailyAll,
+        queryKeys.stats.monthlyTypesAll,
+        queryKeys.stats.monthlyCategoriesAll,
         queryKeys.stats.monthlyAccountsAll,
         queryKeys.stats.netWorthAll,
       ];

@@ -9,7 +9,8 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { TableNames } from "@/src/types/database/TableNames";
+import { AccountReport } from "@/src/types/AccountReports";
+import { TableNames, ViewNames } from "@/src/types/database/TableNames";
 import { BaseSqliteRepository } from "@/src/repositories/BaseSqliteRepository";
 import { createNodeSqliteDb, type ExpoLikeSqliteDb } from "@/src/test-utils/nodeSqliteAdapter";
 
@@ -113,6 +114,33 @@ beforeEach(async () => {
     await seedTenant(B);
 });
 afterEach(() => h.db.closeAsync());
+
+it("applies individual and all-report exclusions while retaining both transfer legs in history", async () => {
+    const accounts = new AccountSqliteRepository();
+    const transactions = new TransactionSqliteRepository();
+    await ins(TableNames.Accounts, { id: "broker", name: "Broker", categoryid: "ac-A", tenantid: A, createdat: NOW });
+    for (const [id, accountid, amount] of [["sent", "acct-A", -30], ["received", "broker", 30]] as const) {
+        await ins(TableNames.Transactions, { id, accountid, amount, name: "Invest", type: "Transfer", date: NOW,
+            categoryid: "cat-A", tenantid: A, createdat: NOW, transferid: id === "received" ? "sent" : null });
+    }
+    const transferTotal = async (view: ViewNames) => (await h.db.getFirstAsync<{ total: number }>(
+        `SELECT SUM(sum) AS total FROM ${view} WHERE tenantid = ? AND type = 'Transfer'`, [A],
+    ))?.total;
+    const mask = AccountReport.Week | AccountReport.Balance;
+    expect(await accounts.findById("broker", A)).toMatchObject({ excludefromstats: false, excludedreports: 0 });
+    await accounts.update("broker", { excludedreports: mask }, A);
+    expect(await transferTotal(ViewNames.StatsDailyTransactionsWeek)).toBe(-30);
+    expect(await transferTotal(ViewNames.StatsDailyTransactions)).toBe(0);
+    expect(await accounts.getTotalAccountBalance(A, true)).toEqual({ totalbalance: -40 });
+    expect(await accounts.getTotalAccountBalance(A)).toEqual({ totalbalance: -10 });
+    await accounts.update("broker", { excludefromstats: true }, A);
+    expect(await transferTotal(ViewNames.StatsDailyTransactions)).toBe(-30);
+    const history = await transactions.findAllFromView(A, {});
+    expect(history.map(t => t.id)).toEqual(expect.arrayContaining(["sent", "received", "tx-A"]));
+    await accounts.update("broker", { excludefromstats: false }, A);
+    expect(await transferTotal(ViewNames.StatsDailyTransactions)).toBe(0);
+    expect(await transferTotal(ViewNames.StatsDailyTransactionsWeek)).toBe(-30);
+});
 
 // ─── Generic base-CRUD + tenant-isolation contract ──────────────────────────
 describe("AccountCategorySqliteRepository (base CRUD + isolation)", () => {

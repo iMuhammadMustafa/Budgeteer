@@ -93,6 +93,8 @@ const _initializeImpl = async (): Promise<SQLite.SQLiteDatabase> => {
  * so DBs created before a column was added to schema.ts never get it.
  */
 const migrateSchema = async (db: SQLite.SQLiteDatabase): Promise<void> => {
+    await addColumnIfMissing(db, TableNames.Accounts, "excludefromstats", "INTEGER NOT NULL DEFAULT 0");
+    await addColumnIfMissing(db, TableNames.Accounts, "excludedreports", "INTEGER NOT NULL DEFAULT 0");
     await addColumnIfMissing(db, TableNames.TransactionItems, "isvoid", "INTEGER NOT NULL DEFAULT 0");
 };
 

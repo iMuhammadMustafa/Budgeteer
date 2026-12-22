@@ -1,3 +1,5 @@
+import { AccountReport, excludesReport } from "@/src/types/AccountReports";
+import { ViewNames } from "@/src/types/database/TableNames";
 import { useCallback, useMemo, useState } from "react";
 import { router, useLocalSearchParams } from "expo-router";
 import dayjs from "dayjs";
@@ -51,7 +53,7 @@ export default function useDashboard(options?: { fetchTransactions?: boolean }) 
   const params = useLocalSearchParams() as Partial<IDetailsViewProps>;
   const fetchTransactions = options?.fetchTransactions ?? false;
 
-  const { data: totalBalanceData } = accountService.useGetTotalAccountsBalance();
+  const { data: totalBalanceData } = accountService.useGetTotalAccountsBalance(true);
   const { data: accounts } = accountService.useFindAllWithCategory();
 
   const initialMonthFromParams = useMemo(() => {
@@ -119,6 +121,10 @@ export default function useDashboard(options?: { fetchTransactions?: boolean }) 
     isFetching: isDailyFetching,
   } = statsService.useGetStatsDailyTransactionsRaw(daily.range.start, daily.range.end);
 
+  const weekly = statsService.useGetStatsDailyTransactionsRaw(
+    daily.range.start, daily.range.end, undefined, true, ViewNames.StatsDailyTransactionsWeek,
+  );
+
   // The summary has its own query so paging it never changes the heatmap or the weekly chart's
   // month-bound source data. TanStack Query can still reuse the cache while both show one month.
   const {
@@ -127,7 +133,7 @@ export default function useDashboard(options?: { fetchTransactions?: boolean }) 
     isFetching: isCalendarSummaryFetching,
   } = statsService.useGetStatsDailyTransactionsRaw(
     calendarSummaryPeriod.range.start,
-    calendarSummaryPeriod.range.end,
+    calendarSummaryPeriod.range.end, undefined, true, ViewNames.StatsDailyTransactionsCalendarSummary,
   );
 
   // Fetch monthly categories (month-bound)
@@ -142,7 +148,7 @@ export default function useDashboard(options?: { fetchTransactions?: boolean }) 
     data: monthlyGroupsData = { categories: [], groups: [] },
     isLoading: isGroupsLoading,
     isFetching: isGroupsFetching,
-  } = statsService.useGetStatsMonthlyCategoriesTransactions(groups.range.start, groups.range.end);
+  } = statsService.useGetStatsMonthlyCategoriesTransactions(groups.range.start, groups.range.end, true, ViewNames.StatsMonthlyCategoriesTransactionsGroups);
 
   // Fetch yearly charts (year-bound)
   const {
@@ -156,6 +162,13 @@ export default function useDashboard(options?: { fetchTransactions?: boolean }) 
     isLoading: isNetWorthLoading,
     isFetching: isNetWorthFetching,
   } = statsService.useGetStatsNetWorthGrowth(netWorth.range.start, netWorth.range.end);
+
+  const { start, end } = dateRanges.currentMonth;
+  const incomeQuery = statsService.useGetStatsMonthlyTransactionsTypes(start, end, true, ViewNames.StatsMonthlyTransactionsTypesIncome);
+  const spendingQuery = statsService.useGetStatsMonthlyTransactionsTypes(start, end, true, ViewNames.StatsMonthlyTransactionsTypesSpending);
+  const flowQuery = statsService.useGetStatsMonthlyTransactionsTypes(start, end, true, ViewNames.StatsMonthlyTransactionsTypesNetFlow);
+  const savingsQuery = statsService.useGetStatsMonthlyTransactionsTypes(start, end, true, ViewNames.StatsMonthlyTransactionsTypesSavingsRate);
+  const overviewLoading = incomeQuery.isLoading || spendingQuery.isLoading || flowQuery.isLoading || savingsQuery.isLoading;
 
   const filters = useMemo<TransactionFilters | undefined>(() => {
     if (!fetchTransactions) return undefined;
@@ -208,13 +221,13 @@ export default function useDashboard(options?: { fetchTransactions?: boolean }) 
 
   // Derived weekly bars and calendar data from raw daily
   const { weeklyTransactionTypesData, dailyTransactionTypesData } = useMemo(() => {
-    const derived = getStatsDailyTransactionsHelper(dailyTransactionsRaw, true, weekBaseDate);
+    const derived = getStatsDailyTransactionsHelper(weekly.data ?? [], true, weekBaseDate);
     const calendarDerived = getStatsDailyTransactionsHelper(dailyTransactionsRaw, false);
     return {
       weeklyTransactionTypesData: derived.barsData,
       dailyTransactionTypesData: calendarDerived.calendarData,
     };
-  }, [dailyTransactionsRaw, weekBaseDate]);
+  }, [dailyTransactionsRaw, weekly.data, weekBaseDate]);
 
   const dashboardData = useMemo(
     () => ({
@@ -271,6 +284,7 @@ export default function useDashboard(options?: { fetchTransactions?: boolean }) 
   const [isLocalLoading, setIsLoading] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const isLoading =
+    weekly.isLoading || overviewLoading ||
     isDailyLoading ||
     isCalendarSummaryLoading ||
     isCategoriesLoading ||
@@ -495,7 +509,7 @@ export default function useDashboard(options?: { fetchTransactions?: boolean }) 
         onPrev: onPrevWeek,
         onNext: onNextWeek,
       },
-      loading: isDailyFetching,
+      loading: weekly.isFetching,
       onDetails: () =>
         handleChartDetails({
           type: DashboardViewSelectionType.BAR,
@@ -588,14 +602,14 @@ export default function useDashboard(options?: { fetchTransactions?: boolean }) 
     },
   };
 
-  const { income, spending, sparkline } = useMemo(() => {
-    const thisMonth = (yearlyTransactionsTypes ?? []).find(d => d.x === dayjs().format("MMM"));
-    return {
-      income: Math.abs(thisMonth?.barOne.value ?? 0),
-      spending: Math.abs(thisMonth?.barTwo.value ?? 0),
-      sparkline: (netWorthGrowth ?? []).map(p => p.y).slice(-9),
-    };
-  }, [yearlyTransactionsTypes, netWorthGrowth]);
+  const income = incomeQuery.data?.[0]?.barOne.value ?? 0;
+  const spending = spendingQuery.data?.[0]?.barTwo.value ?? 0;
+  const flow = flowQuery.data?.[0];
+  const netFlow = (flow?.barOne.value ?? 0) - (flow?.barTwo.value ?? 0);
+  const savings = savingsQuery.data?.[0];
+  const savingsIncome = savings?.barOne.value ?? 0;
+  const savingsRate = savingsIncome > 0 ? Math.round(100 * (savingsIncome - (savings?.barTwo.value ?? 0)) / savingsIncome) : 0;
+  const sparkline = netWorthGrowth.map(point => point.y).slice(-9);
 
   return {
     ...dashboardData,
@@ -618,8 +632,12 @@ export default function useDashboard(options?: { fetchTransactions?: boolean }) 
     selectEarningsMonth,
     income,
     spending,
+    netFlow,
+    savingsRate,
     sparkline,
     totalbalance: totalBalanceData?.totalbalance ?? 0,
-    accountsCount: accounts?.length ?? 0,
+    hasExcludedNetWorth: accounts?.some(account => excludesReport(account, AccountReport.NetWorth)) ?? false,
+    hasExcludedAccounts: accounts?.some(account => excludesReport(account, AccountReport.Balance)) ?? false,
+    accountsCount: accounts?.filter(account => !excludesReport(account, AccountReport.Balance)).length ?? 0,
   };
 }

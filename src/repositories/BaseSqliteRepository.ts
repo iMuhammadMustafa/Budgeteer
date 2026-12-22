@@ -30,6 +30,7 @@ export abstract class BaseSqliteRepository<TModel, TTable extends TableNames>
         if ("isvoid" in mapped) {
             mapped.isvoid = mapped.isvoid === 1 || mapped.isvoid === true;
         }
+        if ("excludefromstats" in mapped) mapped.excludefromstats = Boolean(mapped.excludefromstats);
         // Parse tags JSON if present
         if ("tags" in mapped && typeof mapped.tags === "string") {
             try {
@@ -54,6 +55,7 @@ export abstract class BaseSqliteRepository<TModel, TTable extends TableNames>
         if ("isvoid" in mapped) {
             mapped.isvoid = mapped.isvoid ? 1 : 0;
         }
+        if ("excludefromstats" in mapped) mapped.excludefromstats = mapped.excludefromstats ? 1 : 0;
         // Stringify tags array if present
         if ("tags" in mapped && Array.isArray(mapped.tags)) {
             mapped.tags = JSON.stringify(mapped.tags);

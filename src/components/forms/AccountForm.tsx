@@ -22,6 +22,7 @@ import { accentFor, swatchForHex, type ThemeName } from "@/src/components/ui/the
 import { useAccountCategoryService } from "@/src/services/AccountCategories.Service";
 import { useAccountService } from "@/src/services/Accounts.Service";
 import { usePrimaryCurrency } from "@/src/services/UserPreferences.Service";
+import { AccountReport, accountReportOptions } from "@/src/types/AccountReports";
 import { AccountFormData, ValidationSchema } from "@/src/types/components/forms.types";
 import { TableNames } from "@/src/types/database/TableNames";
 import { queryKeys } from "@/src/services/queryKeys";
@@ -74,6 +75,7 @@ export default function AccountForm({ account, onSuccess, onDelete }: AccountFor
     [categoryRecents.recent, allAccounts],
   );
 
+  const [showReports, setShowReports] = useState(false);
   const [showAdvanced, setShowAdvanced] = useState(false);
   const [addingCategory, setAddingCategory] = useState(false);
 
@@ -351,6 +353,33 @@ export default function AccountForm({ account, onSuccess, onDelete }: AccountFor
           </View>
         ) : null}
 
+        <View className="gap-3 rounded-xl border border-border bg-surface p-4">
+          <Text variant="label">Exclude from dashboard and stats</Text>
+          <Text className="text-caption text-ink-mute">Transactions and transfers stay visible in lists.</Text>
+          <View className="flex-row items-center justify-between">
+            <Text>Exclude from all</Text>
+            <Switch accessibilityLabel="Exclude from all" value={!!data.excludefromstats}
+              onValueChange={value => updateField("excludefromstats", value)} testID="account-exclude-from-stats" />
+          </View>
+          {!data.excludefromstats && (
+            <>
+              <Pressable onPress={() => setShowReports(open => !open)} accessibilityRole="button"
+                accessibilityState={{ expanded: showReports }} className="flex-row items-center justify-between py-2">
+                <Text>Individual reports ({accountReportOptions.filter(({ report }) => (data.excludedreports & report) !== 0).length} excluded)</Text>
+                <MyIcon name={showReports ? "ChevronUp" : "ChevronDown"} size={18} color={swatch.fg} />
+              </Pressable>
+              {showReports && accountReportOptions.map(({ report, label }) => (
+                <View key={report} className="flex-row items-center justify-between py-1">
+                  <Text>{label}</Text>
+                  <Switch accessibilityLabel={`Exclude from ${label}`} value={(data.excludedreports & report) !== 0}
+                    onValueChange={on => updateField("excludedreports", on ? data.excludedreports | report : data.excludedreports & ~report)}
+                    testID={`account-exclude-${AccountReport[report]}`} />
+                </View>
+              ))}
+            </>
+          )}
+        </View>
+
         {/* Advanced (all remaining fields preserved) */}
         <View className="rounded-xl border border-border bg-surface">
           <Pressable
@@ -478,6 +507,8 @@ export const initialState: AccountFormData = {
   displayorder: 0,
   owner: "",
   statementdate: null,
+  excludefromstats: false,
+  excludedreports: 0,
   tenantid: "",
   isdeleted: false,
   createdby: null,
