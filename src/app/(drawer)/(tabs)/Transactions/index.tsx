@@ -46,6 +46,7 @@ export default function Transactions() {
     confirmAction,
     openConfirmModal,
     closeConfirmModal,
+    actionError,
     showBatchUpdate,
     setShowBatchUpdate,
     updateSummary,
@@ -167,6 +168,7 @@ export default function Transactions() {
         selectedTransactions={selectedTransactions}
         isLoading={isActionLoading}
         onConfirm={executeConfirmedAction}
+        error={actionError}
         updateSummary={confirmAction === "update" ? updateSummary : undefined}
       />
     </View>

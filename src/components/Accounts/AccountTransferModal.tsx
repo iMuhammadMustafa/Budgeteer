@@ -35,7 +35,7 @@ export default function AccountTransferModal({
       onClose={onClose}
       title={`Transfer to ${destinationAccount?.name ?? ""}`}
       size="lg"
-      scrollable={false}
+      scrollable
     >
       <View className="gap-3 p-2">
         <GroupedInput

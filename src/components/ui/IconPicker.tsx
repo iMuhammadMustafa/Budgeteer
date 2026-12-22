@@ -10,11 +10,12 @@
  */
 import { icons as lucideIcons } from "lucide-react-native";
 import { useState } from "react";
-import { Platform, Pressable, ScrollView, TextInput, View } from "react-native";
+import { Pressable, ScrollView, View } from "react-native";
 
 import MyIcon from "@/src/components/elements/MyIcon";
 import { useTheme } from "@/src/providers/ThemeProvider";
 import { usePresentedOverlay, type OverlayPresent } from "./overlay/usePresentedOverlay";
+import { PickerSearchInput } from "./PickerSearchInput";
 import { Text } from "./Text";
 import { cn } from "./utils/cn";
 
@@ -145,15 +146,10 @@ export function IconPicker({
       <View className="max-w-full">
         <View className="flex-row items-center gap-2 border-b border-border px-4 py-2.5">
           <MyIcon name="Search" size={16} color={colors.inkFaint} />
-          <TextInput
-            value={query}
+          <PickerSearchInput
+            query={query}
             onChangeText={setQuery}
             placeholder={allIcons ? "Search all icons…" : "Search icons…"}
-            placeholderTextColor={colors.inkFaint}
-            selectionColor={colors.primary}
-            autoFocus={Platform.OS === "web"}
-            className="flex-1 p-0 font-sans text-body text-ink"
-            style={Platform.OS === "web" ? ({ outlineStyle: "none" } as object) : undefined}
             testID={`${testID}-search`}
           />
         </View>

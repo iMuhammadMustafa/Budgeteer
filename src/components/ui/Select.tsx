@@ -9,12 +9,13 @@
  *   <Select label="Account" options={accts} value={id} onChange={setId} />
  *   <Select multiple values={ids} onChange={setIds} options={cats} groupBy={c => c.group!} />
  */
-import { useEffect, useMemo, useState } from "react";
-import { Platform, Pressable, ScrollView, TextInput, View } from "react-native";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Platform, Pressable, ScrollView, View, type TextInput } from "react-native";
 
 import MyIcon from "@/src/components/elements/MyIcon";
 import { useTheme } from "@/src/providers/ThemeProvider";
 import { usePresentedOverlay, type OverlayPresent } from "./overlay/usePresentedOverlay";
+import { PickerSearchInput } from "./PickerSearchInput";
 import { Text } from "./Text";
 import { cn } from "./utils/cn";
 
@@ -79,6 +80,7 @@ export function Select({
 }: SelectProps) {
   const { colors } = useTheme();
   const [query, setQuery] = useState("");
+  const searchInputRef = useRef<TextInput>(null);
 
   const showSearch = searchable ?? options.length > 5;
   const selectedIds = multiple ? (values ?? []) : value != null ? [value] : [];
@@ -204,15 +206,10 @@ export function Select({
           {showSearch ? (
             <View className="flex-row items-center gap-2 border-b border-border px-4 py-2.5">
               <MyIcon name="Search" size={16} color={colors.inkFaint} />
-              <TextInput
-                value={query}
+              <PickerSearchInput
+                ref={searchInputRef}
+                query={query}
                 onChangeText={setQuery}
-                placeholder="Search…"
-                placeholderTextColor={colors.inkFaint}
-                selectionColor={colors.primary}
-                autoFocus={Platform.OS === "web"}
-                className="flex-1 p-0 font-sans text-body text-ink"
-                style={Platform.OS === "web" ? ({ outlineStyle: "none" } as object) : undefined}
                 testID={`${testID}-search`}
               />
             </View>
@@ -278,6 +275,7 @@ export function Select({
           <Pressable
             onPress={() => {
               onChange(multiple ? [] : null);
+              if (Platform.OS === "web") searchInputRef.current?.clear();
               setQuery("");
             }}
             accessibilityLabel="Clear selection"

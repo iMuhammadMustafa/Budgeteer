@@ -122,7 +122,11 @@ export default function useTransactions() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [routeFilterKey, params.page]);
 
-  const openConfirmModal = (actionType: BatchActionType) => setConfirmAction(actionType);
+  const [actionError, setActionError] = useState("");
+  const openConfirmModal = (actionType: BatchActionType) => {
+    setActionError("");
+    setConfirmAction(actionType);
+  };
   const closeConfirmModal = () => setConfirmAction(null);
 
   // Single pass over the flat transaction list → the row model the FlatList renders.
@@ -208,7 +212,8 @@ export default function useTransactions() {
   };
 
   const executeBatchUpdate = async () => {
-    if (!pendingUpdates) return;
+    if (!pendingUpdates || isActionLoading) return;
+    setActionError("");
 
     setIsActionLoading(true);
     try {
@@ -217,15 +222,14 @@ export default function useTransactions() {
         updates: pendingUpdates,
       };
       await updateMultipleMutation.mutateAsync(params);
-      console.log({ message: "Transactions updated successfully", type: "success" });
-    } catch (error) {
-      console.log({ message: "Error updating transactions", type: "error", error });
-    } finally {
-      setIsActionLoading(false);
       clearSelection();
       closeConfirmModal();
       setPendingUpdates(null);
       setUpdateSummary("");
+    } catch (error) {
+      setActionError(error instanceof Error ? error.message : "Unable to update transactions. Please try again.");
+    } finally {
+      setIsActionLoading(false);
     }
   };
 
@@ -442,6 +446,7 @@ export default function useTransactions() {
     confirmAction,
     openConfirmModal,
     closeConfirmModal,
+    actionError,
     showBatchUpdate,
     setShowBatchUpdate,
     updateSummary,

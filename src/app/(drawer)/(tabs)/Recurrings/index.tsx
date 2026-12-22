@@ -1,27 +1,17 @@
 import { useState } from "react";
 import { View } from "react-native";
-import dayjs from "dayjs";
+import RecurringActionModal from "@/src/components/recurrings/RecurringActionModal";
 
-import { TableNames } from "@/src/types/database/TableNames";
 import { Recurring } from "@/src/types/database/Tables.Types";
-import { Button, GroupedInput, IconButton, MyTab, ResponsiveModal, Text as ThemedText } from "@/src/components/ui";
+import { IconButton, MyTab, Text as ThemedText } from "@/src/components/ui";
 import RecurringForm, { initialRecurringState } from "@/src/components/forms/RecurringForm";
 import { RecurringDetails } from "@/src/components/recurrings/RecurringStatusBadges";
 import { queryKeys } from "@/src/services/queryKeys";
 import { useRecurringService } from "@/src/services/Recurrings.Service";
 
 export default function RecurringsScreen() {
-  const {
-    recurringsService,
-    setPendingRecurring,
-    modalVisible,
-    setModalVisible,
-    pendingRecurring,
-    handleExecuteRecurring,
-    handleSkipRecurring,
-    handleClose,
-    isLoading,
-  } = useRecurringsViewModel();
+  const recurringsService = useRecurringService();
+  const [pending, setPending] = useState<{ item: Recurring; action: "execute" | "skip" } | null>(null);
 
   return (
     <>
@@ -50,20 +40,7 @@ export default function RecurringsScreen() {
                 variant="ghost"
                 size="sm"
                 haptic="light"
-                onPress={() => {
-                  if (
-                    !item.amount ||
-                    item.amount === 0 ||
-                    item.isamountflexible ||
-                    (item.isamountflexible && item.isdateflexible)
-                  ) {
-                    setPendingRecurring(item);
-                    setModalVisible(true);
-                  } else {
-                    handleExecuteRecurring(item);
-                  }
-                }}
-                disabled={isLoading}
+                onPress={() => setPending({ item, action: "execute" })}
                 accessibilityLabel="Execute recurring"
                 testID={`btn-execute-recurring-${item.id}`}
               />
@@ -72,8 +49,8 @@ export default function RecurringsScreen() {
                 variant="ghost"
                 size="sm"
                 haptic="warning"
-                onPress={() => handleSkipRecurring(item)}
-                disabled={!canSkip || isLoading}
+                onPress={() => setPending({ item, action: "skip" })}
+                disabled={!canSkip}
                 accessibilityLabel="Skip this occurrence"
                 testID={`btn-skip-recurring-${item.id}`}
               />
@@ -82,128 +59,7 @@ export default function RecurringsScreen() {
         }}
       />
 
-      {modalVisible && (
-        <RecurringModal
-          modalVisible={modalVisible}
-          setModalVisible={setModalVisible}
-          pendingRecurring={pendingRecurring}
-          handleExecuteRecurring={handleExecuteRecurring}
-          handleClose={handleClose}
-          isLoading={isLoading}
-        />
-      )}
+      {pending && <RecurringActionModal recurring={pending.item} action={pending.action} onClose={() => setPending(null)} />}
     </>
   );
 }
-
-const useRecurringsViewModel = () => {
-  const recurringsService = useRecurringService();
-
-  const { mutate: executeRecurring, isPending: isApplying } = recurringsService.useExecuteRecurring();
-  const { mutate: skipRecurring, isPending: isSkipping } = recurringsService.useSkipRecurring();
-  const isLoading = isApplying || isSkipping;
-
-  const [modalVisible, setModalVisible] = useState(false);
-  const [pendingRecurring, setPendingRecurring] = useState<Recurring | null>(null);
-
-  const handleExecuteRecurring = (item: Recurring, amountOverride?: number) => {
-    let finalAmount = item.amount;
-
-    if (amountOverride !== undefined && !isNaN(amountOverride)) {
-      finalAmount = amountOverride;
-    }
-
-    executeRecurring(
-      {
-        recurring: item,
-        overrides: {
-          amount: finalAmount ?? undefined,
-          date: item.isdateflexible ? dayjs().toISOString() : undefined,
-        },
-      },
-      {
-        onSuccess: () => {
-          setModalVisible(false);
-          setPendingRecurring(null);
-        },
-      },
-    );
-  };
-
-  const handleSkipRecurring = (item: Recurring) => {
-    skipRecurring(
-      { recurring: item },
-      {
-        onSuccess: () => {
-          console.log("Recurring skipped successfully");
-        },
-      },
-    );
-  };
-
-  const handleClose = () => {
-    setModalVisible(false);
-    setPendingRecurring(null);
-  };
-
-  return {
-    recurringsService,
-    setPendingRecurring,
-    modalVisible,
-    setModalVisible,
-    pendingRecurring,
-    handleExecuteRecurring,
-    handleSkipRecurring,
-    handleClose,
-    isLoading,
-  };
-};
-
-const RecurringModal = ({
-  modalVisible,
-  pendingRecurring,
-  handleExecuteRecurring,
-  handleClose,
-  isLoading,
-}: {
-  modalVisible: boolean;
-  setModalVisible: (visible: boolean) => void;
-  pendingRecurring: Recurring | null;
-  handleExecuteRecurring: (recurring: Recurring, amount: number) => void;
-  handleClose: () => void;
-  isLoading: boolean;
-}) => {
-  const [amount, setAmount] = useState<number>(0);
-
-  const content = (
-    <View className="p-6 items-center">
-      <View className="flex-row justify-between w-full gap-2">
-        <GroupedInput
-          mode={pendingRecurring?.type === "Income" ? "plus" : "minus"}
-          amount={amount}
-          onChange={setAmount}
-          className="flex-1"
-        />
-        <Button
-          variant="primary"
-          size="md"
-          haptic="success"
-          onPress={() => {
-            if (pendingRecurring) {
-              handleExecuteRecurring(pendingRecurring, amount);
-            }
-          }}
-          disabled={isLoading}
-          label="Apply"
-          testID="btn-recurring-apply"
-        />
-      </View>
-    </View>
-  );
-
-  return (
-    <ResponsiveModal visible={modalVisible} onClose={handleClose} title="Enter Amount" size="lg" scrollable={false}>
-      {content}
-    </ResponsiveModal>
-  );
-};

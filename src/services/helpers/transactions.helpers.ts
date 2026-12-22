@@ -66,7 +66,7 @@ export const createTransactionHelper = async (
     }
   }
 
-  if (newTransactions) {
+  if (newTransactions && !formTransaction.isvoid) {
     await accountRepo.updateAccountBalance(formTransaction.accountid, formTransaction.amount!, tenantid);
 
     if (formTransaction.transferaccountid) {
@@ -287,5 +287,34 @@ export const restoreTransactionHelper = async (
     if (item.isvoid !== true && item.transferaccountid && item.amount) {
       await accountRepo.updateAccountBalance(item.transferaccountid, -item.amount, tenantId);
     }
+  }
+};
+
+/** Apply each logical transaction once, using current rows and the same balance rules as editing. */
+export const updateMultipleTransactionsHelper = async (
+  transactions: { id: string | null }[],
+  updates: Pick<Updates<TableNames.Transactions>, "date" | "accountid" | "categoryid" | "isvoid">,
+  session: Session,
+  transactionRepo: ITransactionRepository,
+  accountRepo: IAccountRepository,
+) => {
+  const tenantId = resolveTenantId(session);
+  const seen = new Set<string>();
+  const planned: { original: Transaction; payload: Updates<TableNames.Transactions> }[] = [];
+  for (const [index, selected] of transactions.entries()) {
+    if (!selected.id || seen.has(selected.id)) continue;
+    const original = await transactionRepo.findById(selected.id, tenantId);
+    if (!original) throw new Error("Selected transaction no longer exists");
+    const payload = { ...updates };
+    if (updates.date !== undefined) payload.date = dayjs(updates.date).add(index, "millisecond").toISOString();
+    if (original.transferid && updates.accountid === original.transferaccountid) {
+      throw new Error("Transfer accounts must be different");
+    }
+    planned.push({ original, payload });
+    seen.add(original.id);
+    if (original.transferid) seen.add(original.transferid);
+  }
+  for (const { original, payload } of planned) {
+    await updateTransactionHelper(payload, original, session, transactionRepo, accountRepo);
   }
 };

@@ -12,6 +12,7 @@ interface BatchActionConfirmModalProps {
     isLoading: boolean;
     onConfirm: () => void;
     updateSummary?: string;
+    error?: string;
 }
 
 export default function BatchActionConfirmModal({
@@ -22,6 +23,7 @@ export default function BatchActionConfirmModal({
     isLoading,
     onConfirm,
     updateSummary,
+    error,
 }: BatchActionConfirmModalProps) {
     const totalAmount = selectedTransactions.reduce((sum, tx) => sum + (tx.amount ?? 0), 0);
     const currency = selectedTransactions[0]?.currency ?? "";
@@ -59,6 +61,8 @@ export default function BatchActionConfirmModal({
                     <ThemedText className="text-blue-700">{updateSummary}</ThemedText>
                 </View>
             )}
+
+            {error ? <ThemedText className="text-danger mb-4">{error}</ThemedText> : null}
 
             {/* Loading Indicator */}
             {isLoading && (

@@ -19,7 +19,10 @@ export class TransactionSupaRepository
 
 
   async findAllFromView(tenantId: string, filters: TransactionFilters): Promise<TransactionsView[]> {
-    let query = this.buildQuery(filters, tenantId);
+    const query = this.buildQuery(filters, tenantId)
+      .order("date", { ascending: false })
+      .order("createdat", { ascending: false })
+      .order("id", { ascending: false });
     const { data, error } = await query;
     if (error) throw new Error(error.message);
     return data;

@@ -78,6 +78,7 @@
     "react-native-worklets": "0.8.3",
     "supabase": "^2.39.2",
     "uuid": "^13.0.0",
+    "vercel": "^65.11.0",
     "victory-native": "^37.3.6"
   },
   "devDependencies": {

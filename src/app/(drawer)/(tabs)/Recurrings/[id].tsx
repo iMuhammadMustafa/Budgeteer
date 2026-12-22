@@ -4,9 +4,10 @@ import { useMemo, useState } from "react";
 import { Pressable, ScrollView, View } from "react-native";
 
 import MyIcon from "@/src/components/elements/MyIcon";
+import RecurringActionModal from "@/src/components/recurrings/RecurringActionModal";
 import RecurringForm from "@/src/components/forms/RecurringForm";
 import { RecurringDetails } from "@/src/components/recurrings/RecurringStatusBadges";
-import { Button, GroupedInput, ResponsiveModal, Text } from "@/src/components/ui";
+import { Button, ResponsiveModal, Text } from "@/src/components/ui";
 import { accentFor, swatchForHex, type ThemeName } from "@/src/components/ui/theme/tokens";
 import { useTheme } from "@/src/providers/ThemeProvider";
 import { parseRecurrenceRule, RecurringType, useRecurringService } from "@/src/services/Recurrings.Service";
@@ -33,12 +34,8 @@ export default function RecurringDetail() {
 
   const { data: recurring, isLoading } = recurringService.useFindById(id);
   const { data: categories } = transactionCategoryService.useFindAll();
-  const { mutate: executeRecurring, isPending: isExecuting } = recurringService.useExecuteRecurring();
-  const { mutate: skipRecurring, isPending: isSkipping } = recurringService.useSkipRecurring();
-
   const [editing, setEditing] = useState(false);
-  const [executeOpen, setExecuteOpen] = useState(false);
-  const [executeAmount, setExecuteAmount] = useState(0);
+  const [action, setAction] = useState<"execute" | "skip" | null>(null);
 
   const category = useMemo(() => categories?.find(c => c.id === recurring?.categoryid), [categories, recurring?.categoryid]);
 
@@ -60,9 +57,8 @@ export default function RecurringDetail() {
   }
 
   const isTransfer = recurring.recurringtype === RecurringType.Transfer;
-  const isActionLoading = isExecuting || isSkipping;
+  const isActionLoading = action !== null;
   const canSkip = !recurring.isdateflexible && !!recurring.nextoccurrencedate && !!recurring.recurrencerule;
-  const needsAmount = !recurring.amount || recurring.amount === 0 || recurring.isamountflexible;
 
   const swatch = category?.color
     ? (swatchForHex(category.color, theme) ?? accentFor(category.name ?? "", theme))
@@ -70,32 +66,6 @@ export default function RecurringDetail() {
   const previewIcon = category?.icon ?? (isTransfer ? "ArrowLeftRight" : "Repeat");
   const amountTone = isTransfer ? "text-info" : (recurring.amount ?? 0) < 0 ? "text-danger" : "text-success";
 
-  const openExecute = () => {
-    if (needsAmount) {
-      setExecuteAmount(0);
-      setExecuteOpen(true);
-    } else {
-      executeRecurring({
-        recurring,
-        overrides: { date: recurring.isdateflexible ? dayjs().toISOString() : undefined },
-      });
-    }
-  };
-
-  const handleExecuteSubmit = () => {
-    executeRecurring(
-      {
-        recurring,
-        overrides: {
-          amount: executeAmount,
-          date: recurring.isdateflexible ? dayjs().toISOString() : undefined,
-        },
-      },
-      { onSuccess: () => setExecuteOpen(false) },
-    );
-  };
-
-  const handleSkip = () => skipRecurring({ recurring });
 
   return (
     <ScrollView
@@ -164,7 +134,7 @@ export default function RecurringDetail() {
           label="Execute now"
           variant="secondary"
           leadingIcon="Check"
-          onPress={openExecute}
+          onPress={() => setAction("execute")}
           disabled={isActionLoading}
           testID="recurring-execute"
         />
@@ -173,7 +143,7 @@ export default function RecurringDetail() {
           label="Skip"
           variant="secondary"
           leadingIcon="SkipForward"
-          onPress={handleSkip}
+          onPress={() => setAction("skip")}
           disabled={!canSkip || isActionLoading}
           testID="recurring-skip"
         />
@@ -200,30 +170,7 @@ export default function RecurringDetail() {
         <RecurringForm recurring={recurring} onSuccess={() => setEditing(false)} />
       </ResponsiveModal>
 
-      {/* Execute (enter amount) modal */}
-      <ResponsiveModal
-        visible={executeOpen}
-        onClose={() => setExecuteOpen(false)}
-        title="Enter amount"
-        size="lg"
-        scrollable={false}
-      >
-        <View className="gap-4 p-2">
-          <GroupedInput
-            mode={recurring.type === "Income" ? "plus" : "minus"}
-            amount={executeAmount}
-            onChange={setExecuteAmount}
-            inputTestID="recurring-execute-amount-input"
-          />
-          <Button
-            label={isExecuting ? "Applying…" : "Apply"}
-            onPress={handleExecuteSubmit}
-            disabled={isExecuting}
-            leadingIcon="Check"
-            testID="btn-recurring-execute-apply"
-          />
-        </View>
-      </ResponsiveModal>
+      {action && <RecurringActionModal recurring={recurring} action={action} onClose={() => setAction(null)} />}
     </ScrollView>
   );
 }

@@ -20,6 +20,7 @@ import { roundToCents } from "@/src/utils/amount.helper";
 import { currencyDropdownOptions, DEFAULT_CURRENCY, formatMoney, getCurrencySymbol } from "@/src/utils/currency";
 import { commonValidationRules, createDateValidation, createDescriptionValidation } from "@/src/utils/form-validation";
 import GenerateUuid from "@/src/utils/uuid.Helper";
+import { pickTransactionDetails } from "@/src/utils/transaction-suggestions";
 import {
   AmountKeypadInput,
   Button,
@@ -748,14 +749,7 @@ const useTransactionForm = ({ transaction }: { transaction: TransactionFormType 
   const transactionItemService = useTransactionItemService();
   const configurationService = useConfigurationService();
 
-  const { data: recentTransactionData } = transactionService.useFindAllView({ limit: 6 });
-  const recentTransactions = useMemo(
-    () =>
-      (recentTransactionData ?? [])
-        .filter(item => item.type !== "Transfer" || (item.amount ?? 0) < 0)
-        .slice(0, 6),
-    [recentTransactionData],
-  );
+  const { data: recentTransactions = [] } = transactionService.useRecentTransactions();
 
   const { data: categories, isLoading: isCategoriesLoading } = transactionCategoryService.useFindAllWithGroup();
   // The category used for transfers is resolved from configuration (never by name).
@@ -939,10 +933,14 @@ const useTransactionForm = ({ transaction }: { transaction: TransactionFormType 
       // `original_amount * exchange_rate ≈ amount` holds when signs are preserved.
       const originalSigned = calculateFinalAmount({ ...data, amount: userTypedAbs }, mode);
 
-      const { mode: _mode, last_used: _last_used, ...restData } = data as any;
-
       const submissionData = {
-        ...restData,
+        ...pickTransactionDetails(data),
+        id: data.id,
+        date: data.date,
+        isvoid: data.isvoid,
+        isdeleted: data.isdeleted,
+        splitfromid: data.splitfromid,
+        transferid: data.transferid,
         amount: finalAmount,
         original_amount: originalSigned,
         original_currency: transactionCurrency,
@@ -1137,18 +1135,22 @@ const useTransactionForm = ({ transaction }: { transaction: TransactionFormType 
 
       // Populate form with selected transaction data
       const populatedData: Partial<TransactionFormType> = {
-        ...selectedTransaction,
+        ...pickTransactionDetails(selectedTransaction),
+        // Suggestions supply details, never lifecycle state or links to the old row.
+        isvoid: formState.data.isvoid,
+        isdeleted: formState.data.isdeleted,
+        splitfromid: formState.data.splitfromid,
+        transferid: formState.data.transferid,
         amount: Math.abs(selectedTransaction.amount),
         mode: selectedMode,
-        // Preserve current date unless it's a new transaction
-        date: transaction.id ? selectedTransaction.date : formState.data.date,
+        date: formState.data.date,
         // Clear ID for new transactions based on existing transaction
         id: transaction.id || undefined,
       };
 
       setFormData(populatedData);
     },
-    [setFormData, transaction.id, formState.data.date],
+    [setFormData, transaction.id, formState.data],
   );
 
   // Enhanced dropdown options with better filtering and sorting

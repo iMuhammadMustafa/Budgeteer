@@ -113,7 +113,7 @@ export default function AccountsIndex() {
         onClose={() => setBucketsModal({ open: false, account: null })}
         title={bucketsModal.account ? `${bucketsModal.account.name} - Savings Buckets` : "Savings Buckets"}
         size="lg"
-        scrollable={false}
+        scrollable
       >
         {bucketsModal.account && (
           <View className="p-2">

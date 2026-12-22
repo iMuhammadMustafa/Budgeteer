@@ -68,6 +68,7 @@ export const queryKeys = {
 
   transactions: {
     ...entityKeys(TableNames.Transactions),
+    recent: (tenantId?: string) => [TableNames.Transactions, "recent-distinct", tenantId] as const,
     /** Prefix matching every `transactionsview` query (list, infinite, filtered). */
     viewAll: [ViewNames.TransactionsView] as const,
     view: (filters?: TransactionFilters, tenantId?: string) =>

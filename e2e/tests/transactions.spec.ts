@@ -234,3 +234,44 @@ test.describe("transactions", () => {
     await expect(transactionRow(page, txnName)).toBeVisible();
   });
 });
+
+test("account picker scrolls with the mouse wheel on web", async ({ page }) => {
+  test.setTimeout(90000);
+  await gotoApp(page);
+  await navigateToAccounts(page);
+  for (let index = 0; index < 18; index++) {
+    await createAccount(page, { name: `Scroll account ${String(index).padStart(2, "0")}`, categoryName: "Cash" });
+  }
+  await navigateToAddTransaction(page);
+  await page.setViewportSize({ width: 1000, height: 600 });
+  await page.getByTestId("field-accountid").click();
+  const popover = page.getByTestId("popover");
+  await expect(popover).toBeVisible();
+  const scrollState = () => popover.evaluate(root => Array.from(root.querySelectorAll("div"))
+    .filter(el => ["auto", "scroll"].includes(getComputedStyle(el).overflowY) && el.scrollHeight > el.clientHeight)
+    .map(el => el.scrollTop));
+  await expect.poll(async () => (await scrollState()).length).toBeGreaterThan(0);
+  await popover.hover();
+  await page.mouse.wheel(0, 500);
+  await expect.poll(async () => Math.max(...await scrollState())).toBeGreaterThan(0);
+  await expect(popover).toBeVisible();
+});
+
+test("copying a voided recent transaction creates an active transaction", async ({ page }) => {
+  await gotoApp(page);
+  const account = `Template account ${Date.now()}`;
+  const name = `Voided template ${Date.now()}`;
+  await navigateToAccounts(page);
+  await createAccount(page, { name: account, categoryName: "Cash", balance: "1000" });
+  await navigateToAddTransaction(page);
+  await fillTransactionForm(page, { type: "Expense", amount: "100", categoryName: "Fuel", accountName: account, name });
+  await selectTransaction(page, name);
+  await setSelectedVoid(page, true);
+  await navigateToAddTransaction(page);
+  await page.getByTestId("transaction-recents").getByText(name, { exact: true }).click();
+  await expect(page.getByTestId("switch-isvoid").getByRole("switch")).not.toBeChecked();
+  await page.getByTestId("btn-form-submit").click();
+  await page.waitForURL(/\/Transactions/);
+  await navigateToAccounts(page);
+  await expect(listItem(page, account)).toContainText("$900.00");
+});

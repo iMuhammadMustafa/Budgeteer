@@ -325,7 +325,7 @@ export default function AccountDetail() {
         onClose={() => setAdjustOpen(false)}
         title="Adjust balance"
         size="md"
-        scrollable={false}
+        scrollable
       >
         <View className="gap-4 p-2">
           <View>

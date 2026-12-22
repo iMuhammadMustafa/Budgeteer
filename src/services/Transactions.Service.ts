@@ -23,10 +23,12 @@ import {
   restoreTransactionHelper,
   softDeleteTransactionHelper,
   updateTransactionHelper,
+  updateMultipleTransactionsHelper,
 } from "./helpers/transactions.helpers";
 import createServiceHooks from "./BaseService";
 import { IService } from "./IService";
 import { queryKeys } from "./queryKeys";
+import { findRecentDistinctTransactions } from "./helpers/transaction-suggestions";
 
 export interface BatchUpdateParams {
   transactions: TransactionsView[];
@@ -38,6 +40,7 @@ export interface BatchUpdateParams {
   };
 }
 export interface ITransactionService extends IService<Transaction, TableNames.Transactions> {
+  useRecentTransactions: () => ReturnType<typeof useQuery<TransactionsView[]>>;
   useFindAllView: (searchFilters?: TransactionFilters) => ReturnType<typeof useQuery<TransactionsView[]>>;
   useFindAllInfinite: (searchFilters: TransactionFilters) => ReturnType<typeof useInfiniteQuery<TransactionsView[]>>;
   useFindDeleted: (searchFilters: TransactionFilters) => ReturnType<typeof useInfiniteQuery<Transaction[]>>;
@@ -76,6 +79,14 @@ export function useTransactionService(): ITransactionService {
 
   const useFindByName = (text: string) => {
     return transactionRepo.findByName(text, tenantId);
+  };
+
+  const useRecentTransactions = () => {
+    return useQuery<TransactionsView[]>({
+      queryKey: queryKeys.transactions.recent(tenantId),
+      queryFn: () => findRecentDistinctTransactions(transactionRepo, tenantId),
+      enabled: !!tenantId,
+    });
   };
 
   const useGetByTransferId = (id?: string) => {
@@ -223,88 +234,7 @@ export function useTransactionService(): ITransactionService {
   const useUpdateMultipleTransactions = () => {
     return useMutation<void, Error, BatchUpdateParams>({
       mutationFn: async ({ transactions, updates }: BatchUpdateParams) => {
-        // 1. Build update objects for each transaction
-        const updatePayloads: Updates<TableNames.Transactions>[] = transactions.map((tx, index) => {
-          const payload: Updates<TableNames.Transactions> = { id: tx.id! };
-
-          // Date with offset to avoid identical timestamps
-          if (updates.date !== undefined) {
-            payload.date = dayjs(updates.date).add(index, "millisecond").toISOString();
-          }
-
-          if (updates.categoryid !== undefined) {
-            payload.categoryid = updates.categoryid;
-          }
-
-          if (updates.isvoid !== undefined) {
-            payload.isvoid = updates.isvoid;
-          }
-
-          if (updates.accountid !== undefined) {
-            payload.accountid = updates.accountid;
-          }
-
-          return payload;
-        });
-
-        // For transfers, `transactions` only carries the displayed (source) row;
-        // its mirrored pair (linked by `transferid`) is never selected. When the
-        // void flag flips we must mirror it onto the pair row too, otherwise the
-        // pair row's stored `isvoid` goes stale even though its balance leg was
-        // reversed above — matching how `updateTransactionHelper` mirrors isvoid.
-        if (updates.isvoid !== undefined) {
-          for (const tx of transactions) {
-            if (tx.transferid && tx.isvoid !== updates.isvoid) {
-              updatePayloads.push({ id: tx.transferid, isvoid: updates.isvoid });
-            }
-          }
-        }
-
-        // 2. Perform the transaction updates FIRST
-        await transactionRepo.updateMultiple!(updatePayloads, tenantId);
-
-        // 3. Handle account balance updates AFTER transactions are updated.
-        // Accumulate per-account deltas and apply once per account instead of
-        // issuing one write per transaction.
-        const deltas = new Map<string, number>();
-        const addDelta = (accountId: string | undefined, amount: number) => {
-          if (!accountId || !amount) return;
-          deltas.set(accountId, (deltas.get(accountId) ?? 0) + amount);
-        };
-
-        if (updates.accountid !== undefined) {
-          for (const tx of transactions) {
-            if (tx.accountid !== updates.accountid && tx.isvoid !== true) {
-              // Revert from old account
-              addDelta(tx.accountid!, -tx.amount!);
-              // Apply to new account
-              addDelta(updates.accountid, tx.amount!);
-            }
-          }
-        }
-
-        // Handle void/unvoid balance changes
-        if (updates.isvoid !== undefined) {
-          for (const tx of transactions) {
-            if (tx.isvoid !== updates.isvoid) {
-              const balanceChange = updates.isvoid ? -tx.amount! : tx.amount!;
-              addDelta(tx.accountid!, balanceChange);
-              // For transfers, the mirrored leg contributes the inverse amount to
-              // `transferaccountid` (see create/update helpers), so reversing a
-              // void must also reverse that leg — otherwise the destination
-              // balance sticks after a void.
-              if (tx.transferaccountid) {
-                addDelta(tx.transferaccountid, -balanceChange);
-              }
-            }
-          }
-        }
-
-        for (const [accountId, delta] of deltas) {
-          if (delta !== 0) {
-            await accountRepo.updateAccountBalance(accountId, delta, tenantId);
-          }
-        }
+        await updateMultipleTransactionsHelper(transactions, updates, session, transactionRepo, accountRepo);
       },
       onSuccess: async () => {
         await queryClient.invalidateQueries({ queryKey: queryKeys.transactions.all });
@@ -424,6 +354,7 @@ export function useTransactionService(): ITransactionService {
     useSoftDelete,
     useUpsert,
     useFindAllView,
+    useRecentTransactions,
     useFindAllInfinite,
     useFindDeleted,
     useFindByName,

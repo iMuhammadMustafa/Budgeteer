@@ -15,12 +15,13 @@
  *   />
  */
 import { useMemo, useState } from "react";
-import { Platform, Pressable, ScrollView, TextInput, View } from "react-native";
+import { Pressable, ScrollView, View } from "react-native";
 
 import { useTheme } from "@/src/providers/ThemeProvider";
 import MyIcon from "@/src/components/elements/MyIcon";
 
 import { usePresentedOverlay, type OverlayPresent } from "./overlay/usePresentedOverlay";
+import { PickerSearchInput } from "./PickerSearchInput";
 import { cn } from "./utils/cn";
 import { Text } from "./Text";
 
@@ -131,17 +132,7 @@ export function QuickPills({
         {options.length > 5 ? (
           <View className="flex-row items-center gap-2 border-b border-border px-4 py-2.5">
             <MyIcon name="Search" size={16} color={colors.inkFaint} />
-            <TextInput
-              value={query}
-              onChangeText={setQuery}
-              placeholder="Search…"
-              placeholderTextColor={colors.inkFaint}
-              selectionColor={colors.primary}
-              autoFocus={Platform.OS === "web"}
-              className="flex-1 p-0 font-sans text-body text-ink"
-              style={Platform.OS === "web" ? ({ outlineStyle: "none" } as object) : undefined}
-              testID={`${testID}-search`}
-            />
+            <PickerSearchInput query={query} onChangeText={setQuery} testID={`${testID}-search`} />
           </View>
         ) : null}
         <ScrollView keyboardShouldPersistTaps="handled" style={{ maxHeight: contentMaxHeight - 45 }}>

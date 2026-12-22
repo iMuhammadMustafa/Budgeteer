@@ -8,6 +8,7 @@ import {
     restoreTransactionHelper,
     softDeleteTransactionHelper,
     updateTransactionHelper,
+    updateMultipleTransactionsHelper,
 } from "./transactions.helpers";
 
 // Deterministic ids + avoid the react-native-get-random-values polyfill import.
@@ -356,4 +357,47 @@ describe("transaction soft-delete / restore balance lifecycle", () => {
 
         expect(accRepo.callsTo("updateAccountBalance")).toHaveLength(0);
     });
+});
+
+describe("batch updates", () => {
+    it.each([false, true])("moves and changes void status together (original void=%s)", async isvoid => {
+        const original = { id: "tx", tenantid: "t1", accountid: "a", amount: -50, isvoid };
+        const repo = createInMemoryRepo([original]);
+        const accounts = createFakeAccountRepo([]);
+        await updateMultipleTransactionsHelper([{ id: "tx" }], { accountid: "b", isvoid: !isvoid }, session, repo as any, accounts as any);
+        expect(accounts.balanceDelta("a")).toBe(isvoid ? 0 : 50);
+        expect(accounts.balanceDelta("b")).toBe(isvoid ? -50 : 0);
+    });
+
+    it("updates both transfer legs only once even if both are selected", async () => {
+        const repo = createInMemoryRepo([
+            { id: "tx", tenantid: "t1", accountid: "a", transferaccountid: "b", transferid: "pair", amount: -50, isvoid: false },
+            { id: "pair", tenantid: "t1", accountid: "b", transferaccountid: "a", transferid: "tx", amount: 50, isvoid: false },
+        ]);
+        const accounts = createFakeAccountRepo([]);
+        await updateMultipleTransactionsHelper([{ id: "tx" }, { id: "pair" }], { isvoid: true }, session, repo as any, accounts as any);
+        expect(accounts.balanceDelta("a")).toBe(50);
+        expect(accounts.balanceDelta("b")).toBe(-50);
+        expect(repo.callsTo("update")).toHaveLength(2);
+    });
+
+    it("creating a voided transaction does not change balances", async () => {
+        const repo = createInMemoryRepo();
+        const accounts = createFakeAccountRepo([]);
+        await createTransactionHelper({ type: "Expense", accountid: "a", amount: -50, isvoid: true } as any, session, repo as any, accounts as any);
+        expect(accounts.callsTo("updateAccountBalance")).toHaveLength(0);
+    });
+});
+
+it("batch account changes keep transfer counterpart links in sync", async () => {
+    const repo = createInMemoryRepo([
+        { id: "tx", tenantid: "t1", accountid: "a", transferaccountid: "b", transferid: "pair", amount: -50, isvoid: false },
+        { id: "pair", tenantid: "t1", accountid: "b", transferaccountid: "a", transferid: "tx", amount: 50, isvoid: false },
+    ]);
+    const accounts = createFakeAccountRepo([]);
+    await updateMultipleTransactionsHelper([{ id: "tx" }], { accountid: "c", categoryid: "new-category" }, session, repo as any, accounts as any);
+    expect(await repo.findById("pair", "t1")).toMatchObject({ transferaccountid: "c", categoryid: "new-category" });
+    expect(accounts.balanceDelta("a")).toBe(50);
+    expect(accounts.balanceDelta("c")).toBe(-50);
+    expect(accounts.balanceDelta("b")).toBe(0);
 });
